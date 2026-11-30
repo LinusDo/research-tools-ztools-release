@@ -11,7 +11,7 @@
   - lớp vá ztools dạng văn bản: `vendor/ztools_overlay/` (41 tệp, `MANIFEST.json` sha `91e4a297…`) và `scripts/lib/ztools.py` mới.
 - Đã cập nhật prompt của 5 agent và tạo agent `investment-research--f2-render`.
 - Workflow `investment-research-next` đã chạy thật cho VCB, MSN, MWG với ngày dữ liệu 27/11 (cả 10/10 node pass) và đã lưu bằng `workflow_save`. Workflow `investment-research` chưa đổi.
-- Sau lô 16, digest của skill là `ef0b3335…`. Số này chỉ để đối chiếu, trước khi nhập anh vẫn lấy digest mới.
+- Digest của skill đổi sau mỗi lô bên em đẩy qua MCP (chiều 30/11 vẫn đang đẩy các lô mới, không đụng `vendor/`). Anh lấy bản xuất và digest ngay trước khi nhập; gặp `changed since read` thì làm lại từ bước lấy bản xuất. Các lô đó không cần anh làm gì.
 
 Còn một việc phía em không đẩy được: thay bản phát hành ztools cần `skill_export`, `skill_upload` và `skill_import`, nhưng MCP phía em không có các lệnh này. Mỗi phần zip 7 MB cũng không đi qua được `skill_update`.
 

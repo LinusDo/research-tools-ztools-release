@@ -1,4 +1,5 @@
-6a4a4e18b97710bce6a1920b5a17c5e401732350a47647a2809e863e9534517b  ./00-README.md
+32b2dd7912ea54e02bcb2d85d94ee2a1fe0e74675f20bbbabeb7823055acb249  ./.gitignore
+89db9aa21c74a02d2bb3f03ffc08121f47e288b06e7644a1e9e03cfe49a689bf  ./00-README.md
 e954e278e753eb64a31a0fad83a9693b272905cb58b4e46d237b6bcec35bcdd9  ./01-ztools-ban-phat-hanh/README.md
 292a67f4774472e6e6e53674cc0b5e804c1ca3519f7a7e862f5d34f624385ade  ./01-ztools-ban-phat-hanh/dung/dung_ban_phat_hanh.py
 449e85ea8bacdbbe214b9d3e3cc9897e05de6d0ca782411be0079a0d7ce21e0e  ./01-ztools-ban-phat-hanh/hoan-tac/ztools.zip.sha256.goc
