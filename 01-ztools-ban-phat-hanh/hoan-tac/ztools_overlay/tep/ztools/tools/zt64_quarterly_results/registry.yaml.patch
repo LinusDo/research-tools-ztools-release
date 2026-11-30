@@ -1,0 +1,21 @@
+--- a/ztools/tools/zt64_quarterly_results/registry.yaml
++++ b/ztools/tools/zt64_quarterly_results/registry.yaml
+@@ -15 +15 @@
+-version: 0.1.0
++version: 0.2.0                 # 30/11/2026: B1 (bank lines by FIIN code, no QUARTER_MISSING for a bank bundle of the company layout), SPEC-03 T08 (series, bundle plan.json)
+@@ -20 +20 @@
+-config: config/quarterly_results.config@0.1.0.json        # period rule, history minimum, templates, unusual items, plan, texts
++config: config/quarterly_results.config@0.2.0.json        # period rule, history minimum, templates, unusual items, plan, texts
+@@ -24,2 +24,2 @@
+-  - "{bundle_dir}/statements/is.csv, bs.csv, cf.csv (rows the template names)"
+-  - "{bundle_dir}/ratios.csv (bank ratios as written; growth columns never read)"
++  - "{bundle_dir}/statements/is.csv, bs.csv, cf.csv (rows the template names) and is/bs/cf.codes.json (bank rows by FIIN code); bundle version 5: statements/is_bank.csv, bs_bank.csv with *_bank.codes.json"
++  - "{bundle_dir}/ratios.csv and ratios_bank.csv when present (bank ratios as written, ratios.csv first; growth columns never read)"
+@@ -27,2 +27,2 @@
+-  - "{restated} and {plan} when given"
+-  - "config/quarterly_results.config@0.1.0.json (this folder) or the input `config`; ZT-07 sectors.kpi.json (when sector_key is given); ZT-58 bridges config; ZT-26 ruleset"
++  - "{restated} and {plan} when given; else {bundle_dir}/plan.json when present"
++  - "config/quarterly_results.config@0.2.0.json (this folder) or the input `config`; ZT-07 sectors.kpi.json (when sector_key is given); ZT-58 bridges config; ZT-26 ruleset"
+@@ -34 +34 @@
+-         BRIDGE_INCOMPLETE, PLAN_MISSING, ZT26_HISTORY_SHORT, RESTATED_USED, SECTOR_GENERIC]   # refusals (exit 10); OUTPUT_UNWRITABLE (30); the last ten are warnings (SIGN_CHANGE: D-quarterly_results-18)
++         BRIDGE_INCOMPLETE, PLAN_MISSING, ZT26_HISTORY_SHORT, RESTATED_USED, SECTOR_GENERIC, BANK_LINES_MISSING, PLAN_BUNDLE_INVALID]   # refusals (exit 10); OUTPUT_UNWRITABLE (30); the last twelve are warnings (SIGN_CHANGE: D-quarterly_results-18; BANK_LINES_MISSING, PLAN_BUNDLE_INVALID: D-quarterly_results-21, -22)

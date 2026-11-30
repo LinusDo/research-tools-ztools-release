@@ -1,0 +1,18 @@
+--- a/ztools/tools/zt24_ta_score/analysis.py
++++ b/ztools/tools/zt24_ta_score/analysis.py
+@@ -10,0 +11 @@
++from . import f2 as F2
+@@ -151 +152,3 @@
+-    return {
++    zones_doc = {"current": _zone_out(current, E, label), "kc1": _zone_out(kc1, E, label), "kc2": _zone_out(kc2, E, label),
++                 "ht1": _zone_out(ht1, E, label), "ht2": _zone_out(ht2, E, label)}
++    doc = {
+@@ -165,2 +168 @@
+-        "zones": {"current": _zone_out(current, E, label), "kc1": _zone_out(kc1, E, label), "kc2": _zone_out(kc2, E, label),
+-                  "ht1": _zone_out(ht1, E, label), "ht2": _zone_out(ht2, E, label),
++        "zones": {**zones_doc,
+@@ -180,0 +183,4 @@
++    # SPEC-04 (T09, PROVISIONAL): khối số của mẫu F2, chỉ khi bộ quy tắc có mục `f2` (0.3.0); bộ quy tắc 0.2.0 cho kết quả như cũ
++    if "f2" in rules:
++        doc["f2"] = F2.compute(S, L.index, L.volume_basis, zones_doc, rr_doc, {"kind": out["kind"], "total": vt["total"]}, atr, rules)
++    return doc

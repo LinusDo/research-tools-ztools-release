@@ -1,0 +1,16 @@
+--- a/ztools/tools/zt69_cycle_position/valuation.py
++++ b/ztools/tools/zt69_cycle_position/valuation.py
+@@ -12 +12,2 @@
+-cut, mean and sample standard deviation of the rest, pct_rank = share at or below `now`, z = (now - mean) / sd. The engine's `now` is
++cut, mean and sample standard deviation of the rest, pct_rank = share at or below `now`, z = (now - mean) / sd; thêm (SPEC-06, T10,
++30/11/2026) trung vị của các giá trị còn lại và z_median = (now - trung vị) / sd, số σ so với trung vị mà Bảng 4 của mẫu F2 in. The engine's `now` is
+@@ -215,0 +217,2 @@
++    median = statistics.median(kept) if kept else None            # SPEC-06: số σ so với trung vị (Bảng 4 của mẫu F2)
++    z_median = ((now - median) / sd) if (now is not None and median is not None and sd) else None
+@@ -217 +220,2 @@
+-    return {"kind": kind, "limit": limit, "mean": mean, "sd": sd, "now": now, "z": z, "n": len(kept), "n_cut": n_cut,
++    return {"kind": kind, "limit": limit, "mean": mean, "sd": sd, "now": now, "z": z, "median": median, "z_median": z_median,
++            "n": len(kept), "n_cut": n_cut,
+@@ -258 +262 @@
+-            rec["z"], rec["pct_rank"], rec["percentile"] = None, None, None
++            rec["z"], rec["pct_rank"], rec["percentile"], rec["z_median"] = None, None, None, None

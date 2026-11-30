@@ -1,0 +1,73 @@
+--- a/ztools/tools/zt68_peer_compare/data.py
++++ b/ztools/tools/zt68_peer_compare/data.py
+@@ -18 +18,7 @@
+-Values are exact Fractions of the decimal text."""
++Values are exact Fractions of the decimal text.
++
++Tệp tỷ lệ của nhóm so sánh (SPEC-06, lỗi B3, 30/11/2026, PROVISIONAL; khoá `ratios_file` của cấu hình): bước dữ liệu ghi
++`peers_ratios.csv` cạnh `peers.csv` (peers.csv giữ nguyên byte), một dòng mỗi mã. Có tệp thì một ô của cột có trong tệp được đọc từ tệp
++khi ô của mã đó có chữ (ghi đè ô cùng tên của peers.csv; ô trống của tệp thì đọc peers.csv như cũ), kỳ của ô lấy từ cột kỳ của tệp
++(`period_columns` đổi cột kỳ cho từng cột, ví dụ credit_growth theo bank_ratio_quarter), nguồn và dòng ghi là của peers_ratios.csv; các
++luật trên áp nguyên. Vắng tệp thì như cũ."""
+@@ -57,0 +64,7 @@
++    ratio_table: object = None                                      # ZT-03 CsvTable of peers_ratios.csv (SPEC-06), None when absent
++    ratio_rows: dict = dataclasses.field(default_factory=dict)      # ticker -> (row number, row index) of peers_ratios.csv
++    ratio_cfg: dict | None = None                                   # the config's ratios_file (file, period_columns)
++
++    def has_column(self, col: str) -> bool:
++        """The column is in peers.csv or in peers_ratios.csv."""
++        return self.table.has_column(col) or (self.ratio_table is not None and col != "ticker" and self.ratio_table.has_column(col))
+@@ -60 +73,27 @@
+-def read_bundle(path: pathlib.Path, label: str) -> Bundle:
++def read_ratios(b: "Bundle", ratios_cfg: dict | None) -> None:
++    """peers_ratios.csv of the bundle when the config names it and the file is there (SPEC-06): parsed, its read recorded, its rows
++    indexed by ticker (the first row of a ticker; the data step writes one). An unreadable file is refused like peers.csv."""
++    if not ratios_cfg:
++        return
++    name = pathlib.Path(ratios_cfg["file"]).name
++    p = b.path / name
++    if not p.is_file():
++        return
++    try:
++        raw = p.read_bytes()
++    except OSError:
++        raise Refuse("BUNDLE_MISSING", [(b.label, f"{name} cannot be read")]) from None
++    try:
++        table = parse_csv(raw)
++    except ValueError as e:
++        raise Refuse("DATA_INVALID", [(f"{b.label}:{name}", str(e))]) from None
++    if not table.has_column("ticker"):
++        raise Refuse("DATA_INVALID", [(f"{b.label}:{name}", "no ticker column")])
++    b.reads.append(ArtifactRef(f"{b.label}:{name}", p, sha256_hex(raw)))
++    b.ratio_table, b.ratio_cfg = table, ratios_cfg
++    for n, t, i in Z07._peer_rows(table):
++        if t and t not in b.ratio_rows:
++            b.ratio_rows[t] = (n, i)
++
++
++def read_bundle(path: pathlib.Path, label: str, ratios_cfg: dict | None = None) -> Bundle:
+@@ -94 +133,3 @@
+-    return Bundle(label, path, man, ascii_upper(trim(man["ticker"])), ct, today, table, Z07._peer_rows(table), added, reads, entries)
++    b = Bundle(label, path, man, ascii_upper(trim(man["ticker"])), ct, today, table, Z07._peer_rows(table), added, reads, entries)
++    read_ratios(b, ratios_cfg)
++    return b
+@@ -147 +188 @@
+-    text = trim(b.table.cell(i, col) or "")
++    text = trim(b.table.cell(i, col) or "") if b.table.has_column(col) else ""
+@@ -151 +192,15 @@
+-    ref = {"source": source, "file": "peers.csv", "row": n, "ticker": t, "column": col, "period_column": pcol, "period": ptext or None,
++    file, row = "peers.csv", n
++    rt, rr = b.ratio_table, b.ratio_rows.get(t)
++    if rt is not None and rr is not None and rt.has_column(col) and trim(rt.cell(rr[1], col) or ""):
++        # SPEC-06 (PROVISIONAL): the cell of peers_ratios.csv wins; its period from the file's own period column
++        name = pathlib.Path(b.ratio_cfg["file"]).name
++        text = trim(rt.cell(rr[1], col) or "")
++        pcol = (b.ratio_cfg.get("period_columns") or {}).get(col, pcol)
++        if rt.has_column(pcol):
++            ptext = trim(rt.cell(rr[1], pcol) or "")
++        elif b.table.has_column(pcol):
++            ptext = trim(b.table.cell(i, pcol) or "")
++        else:
++            ptext = None
++        file, row, source = name, rr[0], f"{b.label}:{name}"
++    ref = {"source": source, "file": file, "row": row, "ticker": t, "column": col, "period_column": pcol, "period": ptext or None,

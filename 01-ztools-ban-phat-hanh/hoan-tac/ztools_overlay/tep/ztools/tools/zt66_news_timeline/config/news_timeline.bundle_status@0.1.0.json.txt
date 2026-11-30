@@ -1,0 +1,18 @@
+{
+  "schema": "news_timeline.bundle_status@1",
+  "version": "0.1.0",
+  "status": "provisional",
+  "note": "PROVISIONAL D-news_timeline-30 (B4, 30/11/2026). Trạng thái thu tin của từng nguồn khi người gọi không đưa source_status mà đưa bundle_dir: bundle chỉ có một lần thu tin (truy vấn GET_NEWS của nhà cung cấp, mọi nguồn, 90 ngày, ghi ở manifest.json datasets.news), nên trạng thái suy từ lần thu đó. Nguồn có mã trong provider_sources là nguồn bảng GET_NEWS có ghi (truy vấn chỉ đọc data-prod-cura.FIIN.GET_NEWS, STATUS = 1, 29/08 đến 27/11/2026: HOSE, HNX, DTCK, VNE có tin gắn mã; không có mã của UBCKNN hay trang IR doanh nghiệp). Truy vấn chạy, manifest và news.csv khớp số dòng: nguồn có mã là ok (có tin hoặc không có tin trong cửa sổ). Manifest lệch news.csv: error. Truy vấn trả 0 dòng: empty (không kết luận không có tin). Nguồn ngoài provider_sources: không có trạng thái, kèm lý do. source_status của người gọi luôn thắng.",
+  "manifest": "manifest.json",
+  "dataset": "news",
+  "manifest_ok_statuses": ["ok"],
+  "provider_sources": ["HOSE", "HNX", "DTCK", "VNE"],
+  "query_days": 90,
+  "details": {
+    "ok": "Thu qua dữ liệu tin của snapshot (GET_NEWS của nhà cung cấp, {days} ngày, {rows} dòng; manifest khớp news.csv).",
+    "empty": "Dữ liệu tin của snapshot (GET_NEWS, {days} ngày) trả về 0 dòng.",
+    "error": "manifest.json ghi {manifest_rows} dòng tin, news.csv có {rows} dòng: lần thu tin của snapshot không nhất quán.",
+    "manifest_not_ok": "manifest.json của snapshot có trạng thái {status}, không phải lần thu đạt.",
+    "not_collected": "Snapshot không thu nguồn này: bảng tin GET_NEWS của nhà cung cấp không có mã nguồn này."
+  }
+}

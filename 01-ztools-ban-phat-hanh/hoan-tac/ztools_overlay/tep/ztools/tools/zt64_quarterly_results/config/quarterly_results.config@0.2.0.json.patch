@@ -1,0 +1,53 @@
+--- a/ztools/tools/zt64_quarterly_results/config/quarterly_results.config@0.1.0.json
++++ b/ztools/tools/zt64_quarterly_results/config/quarterly_results.config@0.2.0.json
+@@ -2 +2 @@
+- "version": "0.1.0",
++ "version": "0.2.0",
+@@ -23 +23,22 @@
+- "sources_order": ["quarterly", "statements_is", "statements_bs", "statements_cf", "ratios", "restated", "plan"],
++ "statement_codes": {
++  "status": "PROVISIONAL D-quarterly_results-19 (B1, 30/11/2026)",
++  "rule": "với loại công ty trong company_types, cột có mã ở columns được đọc từ dòng statements/<stmt>.csv mang mã FIIN đó (tên dòng tra qua statements/<stmt>.codes.json) khi bundle có dòng ấy; không có dòng thì đọc cột cùng tên của fundamentals_quarterly.csv (bố cục ngân hàng của engine); có dòng mà ô trống thì ô thiếu, không lấy cột cùng tên; tệp quý có cột layout_probe (bố cục engine) thì đọc cột như cũ. Mã: ANL_V_STG_IS / ANL_V_STG_BS của FIIN, đồng nhất thức ISB27 = ISB25 + ISB26, ISB38 = ISB27 + ISB30 + ISB31 + ISB32 + ISB33 + ISB36 + ISB37, ISB40 = ISB38 + ISB39, ISA16 = ISB40 + ISB41",
++  "company_types": ["BANK"],
++  "layout_probe": "toi",
++  "bank_files": "bundle bản 5 (W/hop-dong/bundle.md mục 3c): mã không có trong statements/<stmt>.codes.json thì tra statements/<stmt>_bank.codes.json và đọc dòng ở statements/<stmt>_bank.csv; ratios_bank.csv thêm vào ratios.csv (ô của ratios.csv có số thì dùng nó)",
++  "columns": {
++   "interest_income": {"stmt": "is", "code": "ISB25"}, "interest_expense": {"stmt": "is", "code": "ISB26"}, "nii": {"stmt": "is", "code": "ISB27"},
++   "net_fee": {"stmt": "is", "code": "ISB30"}, "fx_gold": {"stmt": "is", "code": "ISB31"}, "trading_sec": {"stmt": "is", "code": "ISB32"},
++   "invest_sec": {"stmt": "is", "code": "ISB33"}, "other_net": {"stmt": "is", "code": "ISB36"}, "dividend_income": {"stmt": "is", "code": "ISB37"},
++   "toi": {"stmt": "is", "code": "ISB38"}, "opex": {"stmt": "is", "code": "ISB39"}, "ppop": {"stmt": "is", "code": "ISB40"},
++   "provision": {"stmt": "is", "code": "ISB41"}, "loans_gross": {"stmt": "bs", "code": "BSB104"}, "loan_loss_reserve": {"stmt": "bs", "code": "BSB105"},
++   "deposits": {"stmt": "bs", "code": "BSB113"}, "valuable_papers": {"stmt": "bs", "code": "BSB116"}
++  }
++ },
++ "series": {
++  "status": "PROVISIONAL D-quarterly_results-20 (SPEC-03 T08, Hình 1 của F2)",
++  "rule": "giá trị từng quý của các dòng `rows` trong `quarters` quý tới quý báo cáo; quý thiếu ghi missing kèm lý do, không nội suy",
++  "quarters": 11,
++  "rows": ["pbt"]
++ },
++ "sources_order": ["quarterly", "statements_is", "statements_bs", "statements_cf", "statements_is_bank", "statements_bs_bank", "statements_cf_bank", "ratios", "ratios_bank", "restated", "plan"],
+@@ -85,3 +106,3 @@
+-    "income": [{"col": "toi"}, {"col": "npat_parent"}],
+-    "balance": [{"col": "total_assets"}, {"col": "loans_gross"}],
+-    "cashflow": [{"cf": "net_cash_from_operating_activities"}]
++    "income": [{"col": "pbt"}, {"col": "npat_parent"}],
++    "balance": [{"col": "total_assets"}],
++    "cashflow": [{"first": [{"cf": "net_cash_from_operating_activities"}, {"cf": "net_cash_flows_from_operating_activities"}, {"col": "cfo"}]}]
+@@ -93 +114 @@
+-    {"id": "toi", "label": "Tổng thu nhập hoạt động", "src": {"col": "toi"}, "kind": "flow", "statement": "income"},
++    {"id": "toi_q", "label": "Tổng thu nhập hoạt động", "src": {"col": "toi"}, "kind": "flow", "statement": "income"},
+@@ -217 +238,7 @@
+-  "stages": ["agm", "board"]
++  "stages": ["agm", "board"],
++  "bundle_file": "plan.json"
++ },
++ "bank_lines": {
++  "status": "PROVISIONAL D-quarterly_results-21 (B1): cảnh báo BANK_LINES_MISSING khi quý báo cáo của mẫu ngân hàng thiếu các dòng này (thiếu thì ô ghi missing, không từ chối vai)",
++  "template": "bank",
++  "rows": ["toi_q", "ppop", "provision"]
+@@ -229 +256,3 @@
+-  "plan_missing": "chưa có kế hoạch năm trong đầu vào",
++  "plan_missing": "chưa có nguồn kế hoạch năm (nghị quyết đại hội cổ đông) trong đầu vào hoặc snapshot",
++  "plan_bundle_invalid": "tệp plan.json của snapshot không đúng dạng {{year, items}}: {why}",
++  "bank_lines": "snapshot chưa có dòng thu nhập của mẫu ngân hàng (mã ISB của FIIN, cột hoặc dòng statements/is.csv theo is.codes.json)",

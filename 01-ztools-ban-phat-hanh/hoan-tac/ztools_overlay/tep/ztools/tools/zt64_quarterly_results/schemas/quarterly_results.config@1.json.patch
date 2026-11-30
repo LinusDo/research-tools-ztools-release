@@ -1,0 +1,17 @@
+--- a/ztools/tools/zt64_quarterly_results/schemas/quarterly_results.config@1.json
++++ b/ztools/tools/zt64_quarterly_results/schemas/quarterly_results.config@1.json
+@@ -10,0 +11,8 @@
++  "statement_codes": {"type": "object", "required": ["company_types", "columns"], "description": "B1 (D-quarterly_results-19): bank columns read from the statement row carrying their FIIN code",
++                      "properties": {"company_types": {"type": "array", "items": {"type": "string"}}, "layout_probe": {"type": "string"}, "bank_files": {"type": "string"},
++                                     "columns": {"type": "object", "additionalProperties": {"type": "object", "required": ["stmt", "code"],
++                                                 "properties": {"stmt": {"enum": ["is", "bs", "cf"]}, "code": {"type": "string", "minLength": 1}}}}}},
++  "series": {"type": "object", "required": ["quarters", "rows"], "description": "SPEC-03 T08 (D-quarterly_results-20): per-quarter values of rows",
++             "properties": {"quarters": {"type": "integer", "minimum": 1, "maximum": 40}, "rows": {"type": "array", "items": {"type": "string"}}}},
++  "bank_lines": {"type": "object", "required": ["template", "rows"], "description": "B1 (D-quarterly_results-21): rows whose absence warns BANK_LINES_MISSING",
++                 "properties": {"template": {"type": "string"}, "rows": {"type": "array", "items": {"type": "string"}}}},
+@@ -22,2 +30,3 @@
+-  "sources_order": {"type": "array", "items": {"enum": ["quarterly", "statements_is", "statements_bs", "statements_cf", "ratios", "restated", "plan"]},
+-                    "minItems": 7, "maxItems": 7, "uniqueItems": true},
++  "sources_order": {"type": "array", "items": {"enum": ["quarterly", "statements_is", "statements_bs", "statements_cf", "statements_is_bank", "statements_bs_bank",
++                                                        "statements_cf_bank", "ratios", "ratios_bank", "restated", "plan"]},
++                    "minItems": 11, "maxItems": 11, "uniqueItems": true},

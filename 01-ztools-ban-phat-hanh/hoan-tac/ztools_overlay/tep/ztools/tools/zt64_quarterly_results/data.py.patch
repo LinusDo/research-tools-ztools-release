@@ -1,0 +1,106 @@
+--- a/ztools/tools/zt64_quarterly_results/data.py
++++ b/ztools/tools/zt64_quarterly_results/data.py
+@@ -16 +16,14 @@
+-never 0 and never filled in."""
++never 0 and never filled in.
++
++Dòng ngân hàng theo mã FIIN (B1, 30/11/2026, PROVISIONAL D-quarterly_results-19): bundle của research-tools ghi mẫu cột công ty cho mọi
++mã, nên ngân hàng không có cột `toi`, `nii`, `ppop`, `provision`, `loans_gross`... Với loại công ty trong `statement_codes.company_types`
++của cấu hình (BANK), một cột có mã trong `statement_codes.columns` được đọc từ dòng của statements/<is|bs|cf>.csv mang đúng mã đó
++(tên dòng tra qua statements/<kind>.codes.json, không theo tên dòng) khi bundle có dòng ấy; không có dòng thì đọc cột cùng tên của
++fundamentals_quarterly.csv. Có dòng mã mà ô quý trống thì ô đó thiếu: không lấy cột cùng tên thay (cột `other_net`, `interest_expense`
++của mẫu công ty mang số khác nghĩa với ngân hàng). Tệp quý theo bố cục ngân hàng của engine (có cột `statement_codes.layout_probe`,
++`toi`) đọc cột như trước, kể cả khi statements của nó cũng có dòng mang mã (bundle engine của TCB).
++
++Bundle bản 5 của research-tools (W/hop-dong/bundle.md mục 3c, vòng 2 ngày 30/11): dòng ngân hàng ở `statements/<kind>_bank.csv` với
++mã ở `statements/<kind>_bank.codes.json` (tệp `<kind>.csv` cũ giữ nguyên byte); mã không có trong `<kind>.codes.json` thì tra tệp
++`_bank` và đọc dòng ở `<kind>_bank.csv`. `ratios_bank.csv` (cùng dạng `ratios.csv`, tỷ lệ của ngân hàng: nim, cof, cir, npl, g2_5...)
++được thêm vào `ratios.csv`: một ô của `ratios.csv` có số thì dùng nó, không có thì ô cùng kỳ, cùng trường của `ratios_bank.csv`."""
+@@ -30 +43,3 @@
+-STATEMENT_KEYS = {"is": "statements_is", "bs": "statements_bs", "cf": "statements_cf"}
++STATEMENT_KEYS = {"is": "statements_is", "bs": "statements_bs", "cf": "statements_cf",
++                  # bundle_version 5 (W/hop-dong/bundle.md mục 3c): dòng ngân hàng ở tệp riêng, cùng dạng với is.csv, bs.csv
++                  "is_bank": "statements_is_bank", "bs_bank": "statements_bs_bank", "cf_bank": "statements_cf_bank"}
+@@ -131,0 +147 @@
++        self._codes: dict[str, dict] = {}
+@@ -132,0 +149 @@
++        self._ratios_bank: dict | None = None
+@@ -133,0 +151,5 @@
++        sc = cfg.get("statement_codes") or {}
++        probe = sc.get("layout_probe")                 # a quarterly file of the engine's bank layout (it holds `toi`): its columns, as before
++        self.col_codes: dict[str, dict] = (dict(sc.get("columns") or {})
++                                           if self.company_type in (sc.get("company_types") or []) and not (probe and probe in self.qt.header)
++                                           else {})
+@@ -151,0 +174,28 @@
++    def _code_map(self, kind: str) -> dict:
++        """{mã FIIN: tên dòng} của statements/<kind>.codes.json ({} khi không có)."""
++        if kind not in self._codes:
++            name = f"bundle:statements/{kind}.codes.json"
++            raw = _read(self.bundle / "statements" / f"{kind}.codes.json", name, self.reads)
++            inv: dict = {}
++            if raw is not None:
++                try:
++                    doc = json.loads(_text(raw, name))
++                except ValueError:
++                    raise Refuse("DATA_INVALID", [(name, "not JSON")])
++                if isinstance(doc, dict):
++                    for path, c in sorted(doc.items()):
++                        if isinstance(c, str) and c not in inv:
++                            inv[c] = path
++            self._codes[kind] = inv
++        return self._codes[kind]
++
++    def code_row(self, kind: str, code: str) -> tuple[str, str] | None:
++        """(tệp, tên dòng) mang mã FIIN `code`: dòng của statements/<kind>.csv theo <kind>.codes.json, không có thì dòng của
++        statements/<kind>_bank.csv theo <kind>_bank.codes.json (bundle bản 5); None khi bundle không có."""
++        for k in (kind, f"{kind}_bank"):
++            path = self._code_map(k).get(code)
++            t = self.statement(k) if path is not None else None
++            if t is not None and path in t:
++                return k, path
++        return None
++
+@@ -168,0 +219,13 @@
++            raw = _read(self.bundle / "ratios_bank.csv", "bundle:ratios_bank.csv", self.reads)   # bundle bản 5 (mục 3c)
++            if raw is not None:
++                try:
++                    rows = list(csv.DictReader(io.StringIO(_text(raw, "bundle:ratios_bank.csv"))))
++                except csv.Error as e:
++                    raise Refuse("DATA_INVALID", [("bundle:ratios_bank.csv", f"not CSV: {e}")])
++                never = set(self.cfg["growth_columns_never_read"])
++                out = {}
++                for r in rows:
++                    if r.get("field") in never or not isinstance(r.get("period"), str):
++                        continue
++                    out.setdefault(r["period"], {})[r.get("field")] = r.get("value") or ""
++                self._ratios_bank = out
+@@ -179,0 +243,7 @@
++        spec = self.col_codes.get(column)
++        if spec:
++            kind, code = spec["stmt"], spec["code"]
++            hit = self.code_row(kind, code)
++            if hit is not None:
++                v = self.stmt(hit[0], hit[1], idx)
++                return V(v.state, v.value, tuple((k, f"{r} ({code})") for k, r in v.refs), v.why)
+@@ -214 +284 @@
+-        if t is None:
++        if t is None and self._ratios_bank is None:
+@@ -216 +286 @@
+-        c = Q.parse_cell((t.get(label) or {}).get(field))
++        c = Q.parse_cell(((t or {}).get(label) or {}).get(field))
+@@ -218,0 +289,6 @@
++        if self._ratios_bank is not None:                 # ratios_bank.csv added to ratios.csv (bundle bản 5)
++            bref = (("ratios_bank", f"ratios_bank.csv#{label}:{field}"),)
++            cb = Q.parse_cell((self._ratios_bank.get(label) or {}).get(field))
++            if cb.state == "ok":
++                return V("ok", cb.value, bref)
++            return missing(f"ratios.csv and ratios_bank.csv {field} {label}: {'empty' if cb.state == 'empty' else 'not a number'}", ref + bref)
+@@ -259,0 +336,8 @@
++
++    def column_source(self, column: str) -> str:
++        """Nơi cột được đọc: 'code:<mã>' khi đọc từ dòng mã FIIN của statements, 'column' khi đọc cột của fundamentals_quarterly.csv."""
++        spec = self.col_codes.get(column)
++        hit = self.code_row(spec["stmt"], spec["code"]) if spec else None
++        if hit is None:
++            return "column"
++        return f"code:{spec['code']}" + ("" if hit[0] == spec["stmt"] else f" ({hit[0]}.csv)")

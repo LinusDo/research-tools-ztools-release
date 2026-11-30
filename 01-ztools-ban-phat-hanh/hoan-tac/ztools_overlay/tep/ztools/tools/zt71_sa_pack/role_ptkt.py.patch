@@ -1,0 +1,256 @@
+--- a/ztools/tools/zt71_sa_pack/role_ptkt.py
++++ b/ztools/tools/zt71_sa_pack/role_ptkt.py
+@@ -13 +13,9 @@
+-dong); ti-data keeps the tool's value in dong."""
++dong); ti-data keeps the tool's value in dong.
++
++F2 (SPEC-04, việc T09, 30/11/2026, PROVISIONAL; khoá `f2` của hồ sơ): `prepare` cho bước ZT-24 chạy với bộ quy tắc ta_score.ruleset@0.3.0
++(các mục chấm điểm như 0.2.0, thêm mục f2), rồi vai in và ghi ti-data từ khối `/f2` của kết quả: diễn biến giá YTD, 1, 3, 12 tháng của mã,
++của VN-Index và chênh lệch (mục Xu hướng), cao thấp 52 tuần (Xu hướng), khối lượng bình quân 3 tháng (mục 5 phiên, nơi duy nhất in khối
++lượng giao dịch, PT-B5), chuỗi 12 tháng gốc 100 theo tuần (chỉ ti-data), ba kịch bản hành động và kịch bản hiệu lực (mục Hỗ trợ – kháng
++cự, một ý ở Kết luận, khối ti-data `scenarios`). Vùng hỗ trợ tạm khi cấu trúc đáy bị phá theo D5 (khoá của ZT-24, PROVISIONAL · chờ chốt
++D5) và câu hành động theo mẫu cố định (khoá `f2.d7`, PROVISIONAL · chờ chốt D7). Một số thiếu là `state: missing` kèm lý do (SPEC-00).
++Id mới và nghĩa của chúng: hop-dong/ptkt-dinhgia.md."""
+@@ -20 +28 @@
+-def _price(p, vid, value, label, src, *, call, pointer, period=None, citable=False):
++def _price(p, vid, value, label, src, *, call, pointer, period=None, citable=False, extra=None):
+@@ -26 +34,186 @@
+-    return p.value(vid, value, "vnd", label, src, call=call, pointer=pointer, period=period, citable=citable, shown=shown)
++    return p.value(vid, value, "vnd", label, src, call=call, pointer=pointer, period=period, citable=citable, shown=shown, extra=extra)
++
++
++# ------------------------------------------------------------------------------------------------ F2 (SPEC-04, PROVISIONAL)
++D5_BASIS = "D5_PROVISIONAL"
++
++
++def with_f2_ruleset(cfg, step: dict) -> dict:
++    """Bước ZT-24 của một hồ sơ với bộ quy tắc của khoá `f2` hồ sơ sa-ptkt (ta_score.ruleset@0.3.0 trong thư mục của ZT-24), khi khoá có
++    và tệp có; bước khác, hoặc bước đã tự nêu bộ quy tắc, giữ nguyên. Dùng cho vai PTKT và cho bước tính lại TA của vai Định giá (đường
++    ptkt_file), để hai bên cùng output_hash."""
++    f2 = ((cfg.raw.get("profiles") or {}).get("sa-ptkt") or {}).get("f2")
++    if not f2 or step.get("tool") != "ta_score" or not isinstance(step.get("input"), dict) or "ruleset" in step["input"]:
++        return step
++    import pathlib
++    from ..zt24_ta_score.ruleset import HERE as ZT24
++    path = pathlib.Path(f2["ta_ruleset"])                   # tên tệp trong thư mục ruleset của ZT-24, hoặc đường dẫn tuyệt đối
++    path = path if path.is_absolute() else ZT24 / "ruleset" / path
++    if not path.is_file():
++        return step
++    return dict(step, input={**step["input"], "ruleset": str(path)})
++
++
++def prepare(p, vars_: dict, registry: dict, pack_dir, steps: list, upstream: dict) -> list:
++    """F2 (SPEC-04): bước ZT-24 chạy với bộ quy tắc của khoá `f2` (không có khoá thì như cũ). Không gọi công cụ nào ở đây."""
++    for i, s in enumerate(steps):
++        steps[i] = with_f2_ruleset(p.cfg, s)
++    return []
++
++
++def _f2_doc(p, ta):
++    """(cấu hình f2 của hồ sơ, khối /f2 của ZT-24) hoặc (None, None) khi hồ sơ không có khoá f2."""
++    cfg = p.rc.get("f2")
++    if not cfg:
++        return None, None
++    return cfg, ta.doc.get("f2") if isinstance(ta.doc.get("f2"), dict) else None
++
++
++def _f2_trend(p, ta, src: str, day: str, f2c: dict, f2: dict) -> None:
++    """Mục Xu hướng: bảng diễn biến giá theo kỳ (mã, VN-Index, chênh lệch) và cao thấp 52 tuần."""
++    T, sec = f2c["texts"], p.sec("trend")
++    perf = f2["performance"]["periods"]
++    blank = p.rc["texts"]["blank"]
++    rows, gaps = [], []
++    for k in f2c["periods"]:
++        x = perf.get(k) or {}
++        lab = T["period_labels"][k]
++        base_ptr = f"/f2/performance/periods/{k}"
++        if x.get("state") != "ok":
++            p.missing(f"perf.{k}.abs_pct", "fraction_pct", x.get("reason") or T["missing_f2"], src, period=day)
++            p.missing(f"perf.{k}.vni_pct", "fraction_pct", x.get("reason") or T["missing_f2"], src, period=day)
++            p.missing(f"perf.{k}.rel_vni_pp", "fraction_pp", x.get("reason") or T["missing_f2"], src, period=day)
++            gaps.append((T["perf_field"].format(period=lab.lower()), x.get("reason") or T["missing_f2"]))
++            rows.append([f"{lab} [{src}]", blank, blank, blank, blank])
++            continue
++        _price(p, f"perf.{k}.base_close", x["base_close"], T["base_close_label"].format(period=lab.lower()), src, call=ta,
++               pointer=f"{base_ptr}/base_close", period=x["base_date"])
++        a = p.value(f"perf.{k}.abs_pct", x["change"], "fraction_pct", T["abs_label"].format(period=lab.lower()), src, call=ta,
++                    pointer=f"{base_ptr}/change", period=day, extra={"base_date": x["base_date"], "approx": bool(x.get("approx"))})
++        ix = x.get("index") or {}
++        if ix.get("state") == "ok":
++            vn = p.value(f"perf.{k}.vni_pct", ix["change"], "fraction_pct", T["vni_label"].format(period=lab.lower()), src, call=ta,
++                         pointer=f"{base_ptr}/index/change", period=day, extra={"base_date": ix["base_date"]})
++            rel = p.value(f"perf.{k}.rel_vni_pp", x["relative"], "fraction_pp", T["rel_label"].format(period=lab.lower()), src, call=ta,
++                          pointer=f"{base_ptr}/relative", period=day)
++            cells = [vn.shown.full, rel.shown.full]
++        else:
++            why = ix.get("reason") or T["missing_f2"]
++            p.missing(f"perf.{k}.vni_pct", "fraction_pct", why, src, period=day)
++            p.missing(f"perf.{k}.rel_vni_pp", "fraction_pp", why, src, period=day)
++            gaps.append((T["vni_field"].format(period=lab.lower()), why))
++            cells = [blank, blank]
++        rows.append([f"{lab} [{src}]", x["base_date"], a.shown.full] + cells)
++    p.add(sec, "")
++    p.table(sec, [T["col_period"], T["col_base"], T["col_stock"], T["col_vni"], T["col_rel"]], rows, T["perf_caption"].format(day=day))
++    for field, why in gaps:
++        p.add(sec, p.refuse(field, why, section=sec))
++    r = f2["range_52w"]
++    if r.get("state") == "ok":
++        hi = _price(p, "px.hi52", r["high"]["value"], T["hi_label"], src, call=ta, pointer="/f2/range_52w/high/value", period=day,
++                    extra={"date": r["high"]["date"], "basis": r["basis"]})
++        lo = _price(p, "px.lo52", r["low"]["value"], T["lo_label"], src, call=ta, pointer="/f2/range_52w/low/value", period=day,
++                    extra={"date": r["low"]["date"], "basis": r["basis"]})
++        p.add(sec, T["range_sentence"].format(day=day, hi=p.cite(hi), hi_date=r["high"]["date"], lo=p.cite(lo), lo_date=r["low"]["date"]))
++    else:
++        for vid in ("px.hi52", "px.lo52"):
++            p.missing(vid, "vnd", r.get("reason") or T["missing_f2"], src, period=day)
++        p.add(sec, p.refuse(T["range_field"], r.get("reason") or T["missing_f2"], section=sec))
++
++
++def _f2_five(p, ta, src: str, day: str, f2c: dict, f2: dict) -> None:
++    """Mục 5 phiên (nơi in khối lượng giao dịch): khối lượng khớp lệnh bình quân 3 tháng."""
++    T, sec = f2c["texts"], p.sec("five")
++    a = f2["adtv_3m"]
++    if a.get("state") == "ok":
++        v = p.value("px.adtv3m_shares", a["value"], "shares", T["adtv_label"], src, call=ta, pointer="/f2/adtv_3m/value", period=day,
++                    extra={"sessions": a["sessions"], "window_start": a["window_start"]})
++        p.add(sec, "", T["adtv_sentence"].format(n=p.count_words(a["sessions"]), start=a["window_start"], end=a["window_end"], adtv=p.cite(v)))
++    else:
++        p.missing("px.adtv3m_shares", "shares", a.get("reason") or T["missing_f2"], src, period=day)
++        p.add(sec, "", p.refuse(T["adtv_field"], a.get("reason") or T["missing_f2"], section=sec))
++
++
++def _f2_chart(p, ta, src: str, f2c: dict, f2: dict) -> None:
++    """Chuỗi 12 tháng gốc 100 theo tuần: chỉ ghi ti-data (id chart.px12m.stock, chart.px12m.vni; kỳ là ngày của điểm)."""
++    T = f2c["texts"]
++    c = f2["chart_12m"]
++    if c.get("state") != "ok":
++        p.missing("chart.px12m.stock", "plain", c.get("reason") or T["missing_f2"], src, period=None)
++        return
++    for i, pt in enumerate(c["points"]):
++        p.value("chart.px12m.stock", pt["stock"], "plain", T["chart_stock_label"], src, call=ta, pointer=f"/f2/chart_12m/points/{i}/stock",
++                period=pt["date"])
++        if pt.get("vni_state") == "ok":
++            p.value("chart.px12m.vni", pt["vni"], "plain", T["chart_vni_label"], src, call=ta, pointer=f"/f2/chart_12m/points/{i}/vni",
++                    period=pt["date"], extra={"vni_date": pt["vni_date"]})
++        else:
++            p.missing("chart.px12m.vni", "plain", c.get("index_reason") or T["chart_vni_missing"], src, period=pt["date"])
++
++
++SCEN_FIELDS = (("base", ("lo", "hi")), ("bull", ("trigger", "target_lo", "target_hi", "stop")), ("bear", ("trigger", "support_lo", "support_hi")))
++
++
++def _f2_scenarios(p, ta, src: str, day: str, f2c: dict, f2: dict) -> str | None:
++    """Mục Hỗ trợ – kháng cự: bảng ba kịch bản, kịch bản hiệu lực, câu hành động (khoá d7); khối ti-data `scenarios`. Trả tên kịch
++    bản hiệu lực cho ý ở Kết luận."""
++    T, sec = f2c["texts"], p.sec("zones")
++    sc = f2["scenarios"]
++    blank = p.rc["texts"]["blank"]
++    vals: dict[str, dict] = {}
++    for scen, fields in SCEN_FIELDS:
++        vals[scen] = {}
++        for fld in fields:
++            x = sc[scen][fld]
++            vid = f"scen.{scen}.{fld}"
++            if x.get("state") == "ok":
++                basis = D5_BASIS if str(x["from"]).startswith("d5") else x["from"]
++                vals[scen][fld] = _price(p, vid, x["value"], T["scen_labels"][f"{scen}.{fld}"], src, call=ta,
++                                         pointer=f"/f2/scenarios/{scen}/{fld}/value", period=day, extra={"basis": basis})
++            else:
++                p.missing(vid, "vnd", x.get("reason") or T["missing_f2"], src, period=day)
++    names = T["scen_names"]
++
++    def txt(scen, fld):
++        v = vals[scen].get(fld)
++        return v.shown.text if v else blank
++
++    def rng(scen, a, b):
++        return f"{txt(scen, a)} đến {txt(scen, b)}" if vals[scen].get(a) and vals[scen].get(b) else blank
++
++    rows = [[f"{names['base']} [{src}]", T["when"]["base"], rng("base", "lo", "hi"), blank],
++            [f"{names['bull']} [{src}]", T["when"]["bull"].format(trigger=txt("bull", "trigger")), rng("bull", "target_lo", "target_hi"),
++             txt("bull", "stop")],
++            [f"{names['bear']} [{src}]", T["when"]["bear"].format(trigger=txt("bear", "trigger")), rng("bear", "support_lo", "support_hi"), blank]]
++    p.add(sec, "")
++    p.table(sec, [T["col_scen"], T["col_when"], T["col_range"], T["col_stop"]], rows, T["scen_caption"])
++    for scen, fields in SCEN_FIELDS:
++        miss = [sc[scen][f] for f in fields if sc[scen][f].get("state") != "ok"]
++        if miss:
++            p.add(sec, p.refuse(T["scen_fields"][scen], miss[0].get("reason") or T["missing_f2"], section=sec))
++    active = sc["active"]
++    p.add(sec, T["active_sentence"].format(name=names[active], why=sc["active_reason_vi"]))
++    d7 = f2c["d7"]
++    actions = {}
++    if d7["enabled"]:
++        lines = []
++        for scen, fields in SCEN_FIELDS:
++            tmpl = T["action_templates"][scen]
++            need = [f for f in fields if "{" + f + "}" in tmpl]
++            if all(vals[scen].get(f) for f in need):
++                body = tmpl.format(**{f: p.cite(vals[scen][f]) for f in need})
++                plain = tmpl.format(**{f: vals[scen][f].shown.full for f in need})
++                lines.append(f"- {names[scen]}: {body}")
++                actions[scen] = {"text": plain, "template": tmpl, "fields": {f: f"scen.{scen}.{f}" for f in need}}
++            else:
++                actions[scen] = {"text": None, "template": tmpl, "fields": {f: f"scen.{scen}.{f}" for f in need}, "reason": T["action_missing"]}
++        if lines:
++            p.add(sec, "", T["actions_title"], *lines)
++    block = {"active": active, "active_reason": sc["active_reason"], "active_reason_vi": sc["active_reason_vi"],
++             "actions_state": d7["state_on"] if d7["enabled"] else d7["state_off"],
++             "provisional": list(sc.get("provisional") or []) + (["D7"] if d7["enabled"] else []),
++             "source": src, "pointer": "/f2/scenarios"}
++    if d7["enabled"]:
++        block["actions"] = actions
++    p.extra_tidata["scenarios"] = block
++    return names[active]
+@@ -142,0 +336,6 @@
++    f2c, f2 = _f2_doc(p, ta)
++    if f2c and f2 is None:                            # khoá f2 có nhưng ZT-24 không trả khối /f2 (bộ quy tắc cũ)
++        p.add(sec("trend"), p.refuse(f2c["texts"]["perf_field"].format(period="theo kỳ"), f2c["texts"]["missing_f2"], section=sec("trend")))
++        p.warnings.append("F2_BLOCK_MISSING: ZT-24 ta_score result has no /f2 block (ruleset without the f2 section)")
++    if f2:
++        _f2_five(p, ta, src, day, f2c, f2)
+@@ -151,0 +351,3 @@
++    if f2:
++        _f2_trend(p, ta, src, day, f2c, f2)
++        _f2_chart(p, ta, src, f2c, f2)
+@@ -156,0 +359,2 @@
++    d5 = (f2 or {}).get("scenarios", {}).get("d5") or {}
++    d5_fill = bool(f2 and d5.get("applies") and f2c["d5_fill_zone_ids"]["enabled"])
+@@ -158,0 +363,10 @@
++        if (not isinstance(zz, dict) or not isinstance(zz.get("lo"), (int, float))) and d5_fill and isinstance(d5.get(zk), dict):
++            dz = d5[zk]                                # F2 (D5, PROVISIONAL): vùng hỗ trợ tạm khi cấu trúc đáy bị phá
++            ex = {"basis": D5_BASIS}
++            lo = _price(p, f"zone.{zk}.lo", dz["lo"], f"{T['zone_labels'][zk]} tạm (biên dưới)", src, call=ta,
++                        pointer=f"/f2/scenarios/d5/{zk}/lo", citable=True, extra=ex)
++            hi = _price(p, f"zone.{zk}.hi", dz["hi"], f"{T['zone_labels'][zk]} tạm (biên trên)", src, call=ta,
++                        pointer=f"/f2/scenarios/d5/{zk}/hi", citable=True, extra=ex)
++            rows.append([f"{f2c['texts']['d5_row'].format(zone=T['zone_labels'][zk])} [{src}]", p.num(lo), p.num(hi)])
++            zone_ids += [lo.id, hi.id]
++            continue
+@@ -168,0 +383,2 @@
++        if f2 and d5.get("applies"):
++            p.add(sec("zones"), f2c["texts"]["d5_sentence"])
+@@ -172,0 +389 @@
++    active_name = _f2_scenarios(p, ta, src, day, f2c, f2) if f2 else None
+@@ -189,0 +407,5 @@
++        rr_ids.append(sv.id)
++    elif d5_fill and isinstance(d5.get("ht1"), dict):  # F2 (D5, PROVISIONAL): mức dừng lỗ theo cùng luật ZT-24, trên vùng hỗ trợ tạm
++        sv = _price(p, "rr.stop", d5["ht1"]["lo"], T["stop_label"], src, call=ta, pointer="/f2/scenarios/d5/ht1/lo", citable=True,
++                    extra={"basis": D5_BASIS})
++        p.add(sec("rr"), T["stop_sentence"].format(stop=p.cite(sv), why=f2c["texts"]["stop_d5_why"]))
+@@ -220,0 +443,9 @@
++    if f2 and d5.get("applies") and isinstance(f2.get("atr"), dict):
++        FT = f2c["texts"]
++        av = _price(p, "f2.atr", f2["atr"]["value"], FT["atr_label"], src, call=ta, pointer="/f2/atr/value", period=day)
++        for zk in ("ht1", "ht2"):
++            if isinstance(d5.get(zk), dict):
++                lv = _price(p, f"d5.{zk}.level", d5[zk]["level"], FT["d5_level_label"].format(zone=T["zone_labels"][zk]), src, call=ta,
++                            pointer=f"/f2/scenarios/d5/{zk}/level", period=day, extra={"basis": D5_BASIS})
++                p.add(sec("internal"), FT["d5_internal"].format(level=p.cite(lv), source=FT["d5_sources"].get(f"{zk}.{d5[zk]['from']}", d5[zk]["from"]),
++                                                                atr=p.cite(av)))
+@@ -237,0 +469,2 @@
++    if active_name:
++        p.add(sec("conclusion"), "- " + f2c["texts"]["active_conclusion"].format(name=active_name))
+@@ -256 +489 @@
+-__all__ = ["build"]
++__all__ = ["build", "prepare", "with_f2_ruleset"]

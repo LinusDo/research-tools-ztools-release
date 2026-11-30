@@ -1,0 +1,8 @@
+--- a/ztools/tools/zt64_quarterly_results/schemas/quarterly_results.output@1.json
++++ b/ztools/tools/zt64_quarterly_results/schemas/quarterly_results.output@1.json
+@@ -53,0 +54,5 @@
++  "series": {"type": "object", "description": "SPEC-03 T08: {row id: {label, unit, quarters, values[{period, value, state, sources, refs, reason?}]}}; a missing quarter is state missing, never filled in",
++             "additionalProperties": {"type": "object", "required": ["label", "unit", "values"],
++                                      "properties": {"values": {"type": "array", "items": {"type": "object", "required": ["period", "value", "state"],
++                                                     "properties": {"period": {"type": "string"}, "value": {"type": ["number", "null"]}, "state": {"type": "string"}}}}}}},
++  "bank_lines": {"type": "object", "description": "B1: where each bank income line was read (code:<FIIN code> | column) and which are missing in the period"},

@@ -1,0 +1,85 @@
+--- a/ztools/tools/zt71_sa_pack/peer_table.py
++++ b/ztools/tools/zt71_sa_pack/peer_table.py
+@@ -23 +23,5 @@
+-             composed here."""
++             composed here.
++  F2         (SPEC-06, việc T10, 30/11/2026, PROVISIONAL; khoá `f2.peer_table` của hồ sơ): các cột của Bảng 9 ngân hàng (11 cột) hoặc cột
++             thêm của phi tài chính, kể cả cột peers.csv chưa có (ô trống có lý do); với ngân hàng, dòng là rổ cố định của khoá
++             `basket` (PROVISIONAL · chờ chốt D6), trung vị vẫn là của ZT-68 trên cả nhóm; mỗi ô trống ghi vào ti-data là
++             `state: missing` kèm lý do theo mã (lỗi B3), một dòng dưới bảng cho mỗi cột và lý do; khối ti-data `peer_table`."""
+@@ -31,2 +35,4 @@
+-def _unit(p, unit: str) -> str:
+-    return p.rc["peer_table"]["units"].get(unit, "plain")
++def _unit(p, unit: str, col: str | None = None) -> str:
++    """The house unit of a ZT-68 unit; with the f2 key a column may have its own (SPEC-06: two decimals for the bank ratios, as Bảng 9)."""
++    own = (((p.rc.get("f2") or {}).get("peer_table") or {}).get("column_units") or {}).get(col)
++    return own or p.rc["peer_table"]["units"].get(unit, "plain")
+@@ -51 +57,7 @@
+-    cols = [c for c in cfg["columns"].get(family, cfg["columns"]["nonfinancial"]) if c in by_id and by_id[c][1].get("state") != "column_absent"]
++    f2 = (p.rc.get("f2") or {}).get("peer_table")      # SPEC-06 (PROVISIONAL): Bảng 9 / cột thêm của mẫu F2
++    f2 = f2 if f2 and family in f2["columns"] else None
++    if f2:
++        cols = [c for c in f2["columns"][family] if c in by_id]          # cột vắng trong peers.csv vẫn giữ, ô trống có lý do
++        cfg = {**cfg, "headers": {**cfg["headers"], **f2["headers"]}}
++    else:
++        cols = [c for c in cfg["columns"].get(family, cfg["columns"]["nonfinancial"]) if c in by_id and by_id[c][1].get("state") != "column_absent"]
+@@ -60,0 +73,15 @@
++    basket = f2["basket"].get(family) if (f2 and f2["basket"]["enabled"]) else None
++    if basket:                                        # D6 (PROVISIONAL): rổ cố định, xếp theo vốn hoá của ZT-68, mã ngoài nhóm ở cuối
++        others = [t for t in basket if t != ticker]
++        shown = sorted(others, key=lambda t: (t not in size, -(size.get(t) or 0), others.index(t)))
++    blanks: dict = {}                                 # (cột, lý do) -> các mã có ô trống (SPEC-06, B3)
++
++    def blank_cell(c, who, vid, reason_key, period=None):
++        """Ô trống có lý do theo mã (chỉ khi khoá f2): ti-data state missing, nhóm theo cột và lý do để in một dòng dưới bảng."""
++        if not f2:
++            return
++        k, m = by_id[c]
++        R = f2["reasons"]
++        why = R.get(reason_key, R["_default"]).format(period=period or "") if reason_key else R["_default"]
++        p.missing(vid, _unit(p, m["unit"], c), why, src, period=m.get("period"))
++        blanks.setdefault((cfg["headers"].get(c, m.get("label") or c), why), []).append(who)
+@@ -70 +97 @@
+-            v = p.value(f"pc.{c}.subject", s["value"], _unit(p, m["unit"]), f"{m['label']} của {ticker}", src, call=pc,
++            v = p.value(f"pc.{c}.subject", s["value"], _unit(p, m["unit"], c), f"{m['label']} của {ticker}", src, call=pc,
+@@ -80,0 +108,3 @@
++            no_row = (d.get("peer_group") or {}).get("subject_row") is None
++            blank_cell(c, ticker, f"pc.{c}.subject", "column_absent" if m.get("state") == "column_absent" else
++                       "not_in_peers" if no_row else (s.get("state") or "missing"))
+@@ -96 +126 @@
+-                    v = p.value(f"pc.{c}.peer.{t}", e["value"], _unit(p, m["unit"]), f"{m['label']} của {t}", src, call=pc,
++                    v = p.value(f"pc.{c}.peer.{t}", e["value"], _unit(p, m["unit"], c), f"{m['label']} của {t}", src, call=pc,
+@@ -101,0 +132,9 @@
++            if cell == blank:
++                if t not in members:
++                    rk, per = "not_in_peers", None
++                elif m.get("state") == "column_absent":
++                    rk, per = "column_absent", None
++                else:
++                    ex = next((e for e in m.get("excluded") or [] if e.get("ticker") == t), None)
++                    rk, per = (ex.get("reason"), ex.get("period")) if ex else ("_default", None)
++                blank_cell(c, t, f"pc.{c}.peer.{t}", rk, per)
+@@ -109 +148 @@
+-            v = p.value(f"pc.{c}.median", st["median"], _unit(p, m["unit"]), f"{T['median_label']} {m['label']}", src, call=pc,
++            v = p.value(f"pc.{c}.median", st["median"], _unit(p, m["unit"], c), f"{T['median_label']} {m['label']}", src, call=pc,
+@@ -115,0 +155 @@
++            blank_cell(c, T["median_row"], f"pc.{c}.median", "column_absent" if m.get("state") == "column_absent" else "stats_missing")
+@@ -136 +176,3 @@
+-    if len(members) > len(shown):
++    if basket:
++        p.add(section, f2["basket_line"].format(n=p.count_words(len(basket))))
++    elif len(members) > len(shown):
+@@ -150 +192,12 @@
+-    if any(x == blank for r in rows for x in r[1:]):
++    if f2:                                            # SPEC-06 (B3): lý do của từng ô trống, theo cột
++        everyone = {ticker, T["median_row"], *shown}
++        for (head, why), who in blanks.items():
++            names = "mọi dòng" if set(who) >= everyone else ", ".join(who)
++            # tầng A của research-tools (A2): mọi dòng có chữ số mang dấu nguồn, như các dòng của bảng; tiêu đề cột không có chữ số
++            p.add(section, f2["blank_line"].format(column=head, tickers=names, reason=why, src=src))
++        st_n = next(((by_id[c][1].get("statistics") or {}).get("n") for c in ("pe", "pb") if c in by_id), None)
++        p.extra_tidata["peer_table"] = {"family": family, "rows": [ticker] + list(shown), "columns": list(cols),
++                                        "basket": "D6_PROVISIONAL" if basket else "top_market_cap",
++                                        "median_scope": f2["median_scope"], "median_n": st_n,
++                                        "members": (d.get("peer_group") or {}).get("n_members"), "source": src}
++    elif any(x == blank for r in rows for x in r[1:]):

@@ -1,0 +1,46 @@
+--- a/ztools/tools/zt64_quarterly_results/references/procedure.md
++++ b/ztools/tools/zt64_quarterly_results/references/procedure.md
+@@ -15 +15,5 @@
+-5. `plan` (state missing without a plan file), `zt26_inputs` (what ZT-26 needs, the call's arguments).
++5. `plan` (state missing without a plan file; without `plan` in the call the bundle's `plan.json` is read when present, `plan.file`
++   names it), `zt26_inputs` (what ZT-26 needs, the call's arguments).
++6. `series.<row>` (0.2.0, SPEC-03 T08): the value of each of the config's `series.quarters` quarters up to the period (PBT, 11
++   quarters); a quarter the snapshot lacks is `state: missing` with its reason, never filled in. `bank_lines` (bank template): where each
++   bank column was read (`code:<FIIN code>` or `column`) and the rows missing in the period.
+@@ -17 +21 @@
+-The examples read the synthetic snapshots of `ztools/examples/quarterly_results` (XYZ non-financial, BKX bank; every number made up).
++The examples read the synthetic snapshots of `ztools/examples/quarterly_results` (XYZ non-financial, BKX bank of the engine layout, BKR bank of the research-tools layout; every number made up).
+@@ -42,0 +47,33 @@
++```
++
++A bank snapshot of the research-tools layout, bundle version 5 (B1, 0.2.0): the quarterly file and `statements/is.csv`, `bs.csv` hold
++only the company lines (PBT, NPAT, NPAT of the parent, total assets, CFO); the bank lines are rows of `statements/is_bank.csv`,
++`bs_bank.csv` whose FIIN codes are in `is_bank.codes.json`, `bs_bank.codes.json` (ISB38 TOI, ISB40 PPOP, ISB41 provisions, BSB104
++loans ...) and the bank ratios are in `ratios_bank.csv` (NIM, CIR, NPL, COF, g2_5). A code not in `<kind>.codes.json` is looked up in
++`<kind>_bank.codes.json`; `ratios_bank.csv` is added to `ratios.csv` (a cell of `ratios.csv` wins). `bank_lines.read_from.toi` is
++`code:ISB38 (is_bank.csv)`; `series.pbt` holds the 11 quarters of PBT (Hình 1 of F2). The same codes as rows of `is.csv`, `bs.csv`
++(with `*.codes.json`) are read the same way:
++
++<!-- example id=bank-codes input=ztools/examples/quarterly_results/bank-codes.json expect=ok exit=0 needs=none -->
++```bash
++python3 -m ztools quarterly_results --in ztools/examples/quarterly_results/bank-codes.json --out stage/result.json
++```
++
++Result (trimmed):
++
++```json
++{"status": "ok", "meta": {"result": {"ticker": "BKR", "template": "bank", "period": "2026Q2", "plan": "missing"}}}
++```
++
++The same layout without the bank rows (the bundle of 27/11/2026): no QUARTER_MISSING any more; TOI, PPOP and provisions are missing with
++their reason (warning `BANK_LINES_MISSING`, `bank_lines.missing_in_period`), PBT and NPAT of the parent are given:
++
++<!-- example id=bank-no-lines input=ztools/examples/quarterly_results/bank-no-lines.json expect=ok exit=0 needs=none -->
++```bash
++python3 -m ztools quarterly_results --in ztools/examples/quarterly_results/bank-no-lines.json --out stage/result.json
++```
++
++Result (trimmed):
++
++```json
++{"status": "ok", "meta": {"result": {"ticker": "BKR", "template": "bank", "period": "2026Q2"}}}

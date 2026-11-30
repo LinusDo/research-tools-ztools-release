@@ -1,0 +1,6 @@
+--- a/ztools/tools/zt69_cycle_position/tool.py
++++ b/ztools/tools/zt69_cycle_position/tool.py
+@@ -147,0 +148,3 @@
++                metrics.append(_metric(f"valuation.provider.{k}.median", r["median"], u["multiple"], r["window"]["end"], r["sources"]))
++                if r.get("z_median") is not None:              # SPEC-06 (30/11/2026): số σ so với trung vị 5 năm
++                    metrics.append(_metric(f"valuation.provider.{k}.z_median", r["z_median"], u["z"], r["now_date"], r["sources"]))

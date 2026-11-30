@@ -1,0 +1,8 @@
+--- a/ztools/tools/zt66_news_timeline/registry.yaml
++++ b/ztools/tools/zt66_news_timeline/registry.yaml
+@@ -21,0 +22 @@
++bundle_status_schema: schemas/news_timeline.bundle_status@1.json  # the rule below (B4, D-news_timeline-30)
+@@ -24,0 +26 @@
++bundle_status: config/news_timeline.bundle_status@0.1.0.json   # PROVISIONAL D-news_timeline-30 (B4): source status from the snapshot when no source_status is given
+@@ -31,0 +34 @@
++  - "{bundle_dir}/manifest.json and config/news_timeline.bundle_status@0.1.0.json (this folder), only when bundle_dir is given without source_status (B4)"

@@ -1,0 +1,16 @@
+--- a/ztools/tools/zt68_peer_compare/tool.py
++++ b/ztools/tools/zt68_peer_compare/tool.py
+@@ -329,2 +329,2 @@
+-    if not b.table.has_column(mid):
+-        why = texts["missing"].format(field=f"{spec['label']} ({mid})", reason=f"peers.csv của {b.label} không có cột {mid}")
++    if not b.has_column(mid):
++        why = texts["missing"].format(field=f"{spec['label']} ({mid})", reason=f"peers.csv{' và peers_ratios.csv' if b.ratio_table is not None else ''} của {b.label} không có cột {mid}")
+@@ -372 +372 @@
+-    srcs = sorted({src})
++    srcs = sorted({src} | {c.ref["source"] for c in vals})          # peers_ratios.csv too when a value came from it (SPEC-06)
+@@ -546 +546 @@
+-            hb = read_bundle(pathlib.Path(p), label)
++            hb = read_bundle(pathlib.Path(p), label, cfg.get("ratios_file"))
+@@ -608 +608 @@
+-    b = read_bundle(pathlib.Path(inp["bundle_dir"]), "bundle")
++    b = read_bundle(pathlib.Path(inp["bundle_dir"]), "bundle", cfg.get("ratios_file"))

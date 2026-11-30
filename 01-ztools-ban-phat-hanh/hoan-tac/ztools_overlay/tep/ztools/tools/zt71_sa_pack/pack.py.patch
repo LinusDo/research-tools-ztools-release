@@ -1,0 +1,31 @@
+--- a/ztools/tools/zt71_sa_pack/pack.py
++++ b/ztools/tools/zt71_sa_pack/pack.py
+@@ -85,0 +86,2 @@
++        self.missing_metrics: list[dict] = []  # SPEC-00 (30/11/2026): số thiếu của ti-data, state missing, value null, kèm lý do
++        # (một danh sách chung cho `missing_metric` của sa-kqkd, SPEC-03, và `missing` của sa-ptkt, sa-dinh-gia, SPEC-04/06)
+@@ -87,0 +90,8 @@
++
++    def missing_metric(self, vid: str, period: str | None, unit: str, reason: str) -> None:
++        """Một số thiếu của ti-data: `state: missing`, `value: null`, kèm lý do (SPEC-00: thiếu số thì missing kèm lý do, không thay bằng
++        0). Thêm 30/11/2026 cho chuỗi quý của sa-kqkd; vai khác không dùng thì ti-data của vai đó không đổi."""
++        if any(e["id"] == vid and e["period"] == period for e in self.missing_metrics) or (vid, period) in self.values:
++            raise PackBug(f"missing metric {vid} {period} declared twice or also a value")
++        self.missing_metrics.append({"id": vid, "period": period, "unit": unit, "value": None, "state": "missing", "source": None,
++                                     "reason": self.clean(reason)})
+@@ -118,0 +129,14 @@
++
++    def missing(self, vid: str, unit: str, reason: str, source: str | None, *, period: str | None = None, extra: dict | None = None) -> dict:
++        """SPEC-00 (30/11/2026, thêm cho F2): một số mà công cụ không cho được, ghi vào ti-data.metrics với `state: missing`, `value: null`
++        và `reason` (tiếng Việt); không in, không trích. Cùng id và kỳ với một số đã có là lỗi của vai."""
++        ucfg = self.fmt["units"].get(unit)
++        if ucfg is None:
++            raise PackBug(f"missing {vid}: unit {unit!r} is not in format.units")
++        if (vid, period) in self.values or any(m["id"] == vid and m["period"] == period for m in self.missing_metrics):
++            raise PackBug(f"missing {vid} {period}: registered twice")
++        e = {"id": vid, "period": period, "unit": ucfg.get("tidata_unit", unit), "value": None, "state": "missing", "source": source,
++             "reason": self.clean(reason)}
++        e.update(extra or {})
++        self.missing_metrics.append(e)
++        return e
+@@ -351,0 +376 @@
++        metrics += [dict(m) for m in self.missing_metrics]          # SPEC-00: số thiếu kèm lý do (rỗng với các vai không dùng)

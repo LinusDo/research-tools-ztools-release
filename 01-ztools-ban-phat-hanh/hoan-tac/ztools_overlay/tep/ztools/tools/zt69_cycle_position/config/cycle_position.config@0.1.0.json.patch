@@ -1,0 +1,4 @@
+--- a/ztools/tools/zt69_cycle_position/config/cycle_position.config@0.1.0.json
++++ b/ztools/tools/zt69_cycle_position/config/cycle_position.config@0.1.0.json
+@@ -6,0 +7 @@
++  "business_no_values": {"status": "30/11/2026 (vai P, theo báo cáo vai K về B1): mọi chỉ số của mẫu đều thiếu ở quý đánh giá thì phần kinh doanh là THIẾU ĐẦU VÀO, nêu nguồn còn thiếu", "reason": "snapshot không có số của {items} ở quý {quarter} (nguồn cần: {sources}); chưa xếp được pha", "sources": {"ratio_field": "chuỗi tỷ lệ quý của nhà cung cấp (ratios.csv)", "col": "cột BCTC quý của snapshot (fundamentals_quarterly.csv)", "ratio_reported": "chuỗi tỷ lệ quý của nhà cung cấp (ratios.csv)", "_default": "BCTC quý của snapshot"}},

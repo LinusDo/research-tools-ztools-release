@@ -1,0 +1,96 @@
+--- a/ztools/tools/zt65_earnings_quality/tool.py
++++ b/ztools/tools/zt65_earnings_quality/tool.py
+@@ -51,2 +51,10 @@
+-                  "bundle:statements/bs.csv": "statements_bs", "run:model_drivers.json": "register", f"bundle:{PROFILE}": "profile"}
+-SOURCES_ORDER = ("annual", "quarterly", "statements_bs", "register", "profile")     # profile: only when the sector rule names it
++                  "bundle:statements/bs.csv": "statements_bs", "run:model_drivers.json": "register", f"bundle:{PROFILE}": "profile",
++                  "bundle:statements/is.csv": "statements_is", "bundle:statements/is_bank.csv": "statements_is_bank",
++                  "bundle:statements/bs_bank.csv": "statements_bs_bank"}
++SOURCES_ORDER = ("annual", "quarterly", "statements_bs", "register", "profile", "statements_is", "statements_is_bank",
++                 "statements_bs_bank")                 # profile: only when the sector rule names it
++# B1 (30/11/2026, PROVISIONAL D-quarterly_results-19, cùng luật ZT-64 0.2.0): bundle ngân hàng của research-tools ghi mẫu cột công ty;
++# các trường năm của kiểm tra ngân hàng (forensics.bank) đọc từ dòng statements mang mã FIIN (tra qua *.codes.json) khi tệp năm không có
++# cột `loans_gross`. Loại công ty BANK của manifest luôn chạy kiểm tra ngân hàng (không chạy kiểm tra của công ty trên một ngân hàng).
++BANK_ANNUAL_CODES = {"provision": ("is", "ISB41"), "loans_gross": ("bs", "BSB104"), "loan_loss_reserve": ("bs", "BSB105"),
++                     "deposits": ("bs", "BSB113"), "valuable_papers": ("bs", "BSB116")}
+@@ -131,0 +140,60 @@
++class _BankEv(EN.Ev):
++    """Bằng chứng của kiểm tra ngân hàng: trường đọc từ dòng mã của statements ghi đúng tệp và dòng đó (không ghi là tệp năm)."""
++
++    def __init__(self, base: EN.Ev, rows: dict):
++        super().__init__(base.fname, base.key)
++        self.rows = rows                                 # field -> (kind, row path, code)
++
++    def of(self, r: dict, *fields) -> list[dict]:
++        out = []
++        for f in fields:
++            if f in self.rows:
++                kind, row, code = self.rows[f]
++                out.append({"field": f, "period": r["period"], "value": EN._f(r.get(f)), "ref": f"statements/{kind}.csv#{row}@{r['period']} ({code})",
++                            "source": f"statements_{kind}"})
++            else:
++                out += super().of(r, f)
++        return out
++
++
++def _bank_annual_from_codes(bundle: pathlib.Path, ann: list[dict], reads: list) -> dict:
++    """Điền các trường năm của kiểm tra ngân hàng vào `ann` từ dòng statements mang mã FIIN; trả {trường: (tệp, dòng, mã)} đã điền.
++    Mã không có trong statements/<kind>.codes.json thì tra statements/<kind>_bank.codes.json và đọc statements/<kind>_bank.csv
++    (bundle bản 5, W/hop-dong/bundle.md mục 3c)."""
++    found = {}
++    tabs: dict = {}
++    for field, (base, code) in BANK_ANNUAL_CODES.items():
++        for kind in (base, f"{base}_bank"):
++            hit = _code_hit(bundle, kind, code, tabs, reads)
++            if hit is not None:
++                table, row = hit
++                for r in ann:
++                    r[field] = table[row].get(r["period"], "")
++                found[field] = (kind, row, code)
++                break
++    return found
++
++
++def _code_hit(bundle: pathlib.Path, kind: str, code: str, tabs: dict, reads: list):
++    """(bảng {dòng: {kỳ: chữ}}, dòng) của statements/<kind>.csv mang mã `code` theo <kind>.codes.json; None khi không có."""
++    if kind not in tabs:
++        craw = _read(bundle / "statements" / f"{kind}.codes.json", f"bundle:statements/{kind}.codes.json", reads)
++        try:
++            codes = json.loads(craw.decode("utf-8")) if craw is not None else {}
++        except (UnicodeDecodeError, ValueError):
++            raise Refuse("DATA_INVALID", [(f"bundle:statements/{kind}.codes.json", "not JSON")])
++        inv = {}
++        for path, c in sorted((codes if isinstance(codes, dict) else {}).items()):
++            if isinstance(c, str) and c not in inv:
++                inv[c] = path
++        tabs[kind] = (inv, None)
++    inv, table = tabs[kind]
++    row = inv.get(code)
++    if row is None:
++        return None
++    if table is None:
++        table = _stmt(_read(bundle / "statements" / f"{kind}.csv", f"bundle:statements/{kind}.csv", reads)) or {}
++        tabs[kind] = (inv, table)
++    return (table, row) if row in table else None
++
++
+@@ -180,0 +249 @@
++            out[-1]["years"] = EN.by_year(race)
+@@ -318 +387,2 @@
+-    is_bank = "loans_gross" in ann[-1]
++    by_type = man.get("company_type") == "BANK" and "loans_gross" not in ann_head
++    is_bank = "loans_gross" in ann[-1] or by_type
+@@ -319,0 +390 @@
++    bank_layout = None
+@@ -320,0 +392,8 @@
++        if by_type:                                    # B1: a bank bundle of the company layout
++            ann = [dict(r) for r in ann]
++            found = _bank_annual_from_codes(bundle, ann, reads)
++            ev = _BankEv(ev, found)
++            bank_layout = {"rule": "BANK snapshot without the bank columns of fundamentals_annual.csv: the bank checks read their fields "
++                                   "from statements rows by FIIN code (*.codes.json); the company checks are not run on a bank",
++                           "fields_from_codes": {f: f"{k}:{c}" for f, (k, _r, c) in sorted(found.items())},
++                           "fields_missing": sorted(set(BANK_ANNUAL_CODES) - set(found))}
+@@ -395,0 +475,2 @@
++    if bank_layout is not None:                        # only for a BANK snapshot of the company layout (B1)
++        report["bank_layout"] = bank_layout

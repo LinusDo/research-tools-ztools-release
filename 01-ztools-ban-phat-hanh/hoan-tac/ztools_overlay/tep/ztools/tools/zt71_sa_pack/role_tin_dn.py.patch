@@ -1,0 +1,229 @@
+--- a/ztools/tools/zt71_sa_pack/role_tin_dn.py
++++ b/ztools/tools/zt71_sa_pack/role_tin_dn.py
+@@ -11,0 +12,3 @@
++import datetime as dt
++import re
++
+@@ -12,0 +16 @@
++from ..zt66_news_timeline import text as X
+@@ -17,0 +22,77 @@
++
++
++# ------------------------------------------------------------------------------------- F2 (30/11/2026), constants of the code
++# The profile's config 0.1.0 is shared by the seven roles and is not edited on this branch: the rules below live here, each marked
++# PROVISIONAL with its id, so that the owner can switch them (one constant each).
++
++#: PROVISIONAL · B16: sa-tin-dn reads the news through ZT-66 with the same news-category map as sa-ho-so (`categories: apply`: the
++#: owner's excluded codes are left out, person categories show their label, never the title or link), so that the two roles of one
++#: snapshot see the same items. "off" gives back the filter of 80ef5c27 (every category kept).
++NEWS_CATEGORIES = "apply"
++
++#: PROVISIONAL · T11 (SPEC-05): the four kinds of the F2 template, in the order the F2 lists them.
++RISK_KINDS = (("down", "rủi ro giảm"), ("up", "rủi ro tăng"), ("catalyst", "chất xúc tác"), ("other", "khác"))
++
++#: PROVISIONAL · T11: each news group goes to exactly one kind by the first rule that matches, read on ZT-66's event types of the
++#: group, the provider's category codes of its items and the words of the titles as ZT-66 shows them (a person category shows its
++#: label, so its words never decide); no rule matches: `other` (never forced). The model writes one sentence per item, never the kind.
++#: Macro and sector risks (NIM, rates, credit quota) are agent R's, not this role's.
++RISK_RULES = (
++    {"id": "DOWN-EVENT", "kind": "down", "event_types": ("trading_halt", "default", "prosecution")},
++    {"id": "DOWN-WORDS", "kind": "down",
++     "title_any": ("xử phạt", "bị phạt", "phạt vi phạm", "truy thu", "cưỡng chế", "diện cảnh báo", "kiểm soát đặc biệt", "đình chỉ",
++                   "điều chỉnh giảm kế hoạch", "giảm kế hoạch", "hủy niêm yết", "huỷ niêm yết"),
++     "unless": ("hủy cảnh báo", "huỷ cảnh báo", "ra khỏi diện", "thoát diện", "hủy đình chỉ", "huỷ đình chỉ")},
++    {"id": "UP-WORDS", "kind": "up",
++     "title_any": ("nới hạn mức", "nới room", "tăng hạn mức tín dụng", "nâng hạn mức", "điều chỉnh tăng kế hoạch", "tăng kế hoạch",
++                   "vượt kế hoạch", "nâng hạng")},
++    {"id": "CAT-CAPITAL", "kind": "catalyst", "categories": ("Chg2", "SIss", "NewL"), "event_types": ("issuance",),
++     "unless": ("trái phiếu", "chứng quyền", "chứng chỉ tiền gửi")},     # a bond or warrant issue is not a capital catalyst
++    {"id": "CAT-DIVIDEND", "kind": "catalyst", "categories": ("Div",), "event_types": ("dividend",)},
++    {"id": "CAT-MNA", "kind": "catalyst", "event_types": ("large_mna",)},
++    {"id": "CAT-PLAN", "kind": "catalyst", "categories": ("Plan2", "Trea")},
++)
++RISK_OTHER_RULE = "OTHER"
++RISK_MAX_PER_KIND = 2            # items with a sentence per kind on the F2 (newest first); the rest keep their kind label
++RISK_SLOT_MAX = 110              # characters of one sentence
++#: the sentences beyond the first of each kind are given only while the role's output stays within its `max_chars_out`
++#: (the slots of the pack are counted when the table is laid out, at the end of the build): the F2 never loses a kind for the
++#: budget, the budget is never exceeded for a second item.
++#: PROVISIONAL D-sa_pack-69 (30/11/2026, bản gộp): ô đầu tiên của mỗi loại cũng phải nằm trong ngân sách: `max_chars_out` của
++#: sa-tin-dn nâng 1.400 -> 1.490, vẫn dưới luật 1.500 ký tự của chủ dự án (D-sa_pack-13), đủ cho KDH-20261026 (các ô khác 1.352 ký
++#: tự, thêm một ô 110 là 1.462); gói nào vẫn không còn chỗ thì ô đó không được thêm, cảnh báo RISK_SENTENCE_BUDGET, nhãn loại
++#: `risk.<G>.*` của nhóm vẫn ở ti-data.
++
++#: PROVISIONAL · B4: the words of each source's fetch status in ti-data (`cov.<SRC>.status`).
++COV_STATUS_VI = {"ok_items": "có tin", "ok_none": "không có tin trong cửa sổ", "not_reported": "không báo trạng thái",
++                 "error": "nguồn lỗi", "empty": "nguồn trả rỗng"}
++
++TEXTS = {
++    "risk_caption": "Xếp loại theo mẫu F2 (code xếp mỗi nhóm tin vào đúng một loại theo luật cố định trên loại sự kiện, loại tin và "
++                    "từ của tiêu đề; câu diễn giải do AI viết):",
++    "risk_header": ["Loại", "Nhóm", "Ngày", "Nguồn", "Luật", "Diễn giải"],
++    "risk_more": "Loại {kind}: thêm {n} nhóm tin, có trong kết quả công cụ, không đưa lên mẫu F2.",
++    "risk_other": "Nhóm tin khác, không đưa lên mẫu F2: {items}.",
++    "risk_empty_no_groups": "Ba danh sách rủi ro giảm, rủi ro tăng, chất xúc tác rỗng: không có nhóm tin nào trong cửa sổ sau bộ lọc loại tin.",
++    "risk_empty_left_out": " Bộ lọc để ngoài {n} tin của cửa sổ.",
++    "risk_empty_blocked": " Có {n} nguồn chưa báo trạng thái thu tin hoặc lỗi, nên không kết luận là không có tin.",
++    "risk_empty_other": "Ba danh sách rủi ro giảm, rủi ro tăng, chất xúc tác rỗng: các nhóm tin của cửa sổ không thuộc ba loại này theo "
++                        "luật xếp loại.",
++    "slot_risk": "Một câu diễn giải vì sao nhóm {g} là {kind} (loại do code xếp theo luật {rule}, không đổi loại); chỉ từ tiêu đề trong "
++                 "phần ngữ cảnh, giữ nguyên số của tiêu đề.",
++    "context_risk": "Xếp loại mẫu F2: {g} là {kind} (luật {rule}).",
++    "left_out": "Có {n} tin trong cửa sổ thuộc các mã loại tin mà bản đồ của chủ dự án để ngoài ({codes}): không phải không có tin.",
++    "timing_none": "chưa nêu",
++}
++DATE_DMY = re.compile(r"(?<![0-9])([0-9]{1,2})/([0-9]{1,2})/([0-9]{4})(?![0-9])")
++DATE_QY = re.compile(r"(?i)\bquý\s+(I{1,3}|IV|[1-4])\s*/\s*([0-9]{4})(?![0-9])")
++DATE_MY = re.compile(r"(?i)\btháng\s+([0-9]{1,2})\s*/\s*([0-9]{4})(?![0-9])")
++ROMAN = {"I": 1, "II": 2, "III": 3, "IV": 4}
++
++
++def _with_categories(steps: list) -> None:
++    """B16: the news_timeline step reads with NEWS_CATEGORIES unless the profile already names `categories` (the step is replaced,
++    never edited in place: it is the config's own dict)."""
++    for i, s in enumerate(steps):
++        if s.get("tool") == "news_timeline" and isinstance(s.get("input"), dict) and "categories" not in s["input"]:
++            steps[i] = dict(s, input={**s["input"], "categories": NEWS_CATEGORIES})
+@@ -31,0 +113 @@
++    _with_categories(steps)
+@@ -102,0 +185,114 @@
++
++
++def risk_kind(g: dict, items: dict) -> tuple[str, str]:
++    """T11: (kind, rule id) of one ZT-66 group by RISK_RULES (first match), else ('other', RISK_OTHER_RULE)."""
++    types = set(g.get("event_types") or [])
++    members = [items[m][1] for m in g.get("members") or [] if m in items]
++    cats = {str(it.get("category") or "").strip() for it in members}
++    toks = [X.tokens(it.get("title") or "", True) for it in members]
++    for r in RISK_RULES:
++        un = X.phrase_tokens(list(r.get("unless", ())), True)
++        if un and any(X.match_phrases(tk, un) for tk in toks):
++            continue                                              # an `unless` phrase in a title: the rule does not apply
++        hit = bool(types & set(r.get("event_types", ()))) or bool(cats & set(r.get("categories", ())))
++        if not hit and r.get("title_any"):
++            hit = any(X.match_phrases(tk, X.phrase_tokens(list(r["title_any"]), True)) for tk in toks)
++        if hit:
++            return r["kind"], r["id"]
++    return "other", RISK_OTHER_RULE
++
++
++def risk_timing(g: dict, items: dict, day: str) -> str:
++    """T11: the expected time of a catalyst when a title states one after the data date (a day dd/mm/yyyy, a quarter or a month of
++    a year), as written; else TEXTS['timing_none']."""
++    d0 = dt.date.fromisoformat(day)
++    for m in g.get("members") or []:
++        title = (items.get(m) or (None, {}))[1].get("title") or ""
++        for x in DATE_DMY.finditer(title):
++            try:
++                if dt.date(int(x.group(3)), int(x.group(2)), int(x.group(1))) > d0:
++                    return x.group(0)
++            except ValueError:
++                continue
++        for x in DATE_QY.finditer(title):
++            q = ROMAN.get(x.group(1).upper()) or int(x.group(1))
++            if (int(x.group(2)), q) >= (d0.year, (d0.month - 1) // 3 + 1):
++                return x.group(0)
++        for x in DATE_MY.finditer(title):
++            if (int(x.group(2)), int(x.group(1))) > (d0.year, d0.month):
++                return x.group(0)
++    return TEXTS["timing_none"]
++
++
++def left_out(d: dict) -> tuple[int, str]:
++    """B16: (items of the window the news-category map leaves out, their codes) from ZT-66's categories block (apply only)."""
++    c = d.get("categories") or {}
++    n = c.get("excluded_in_window") if isinstance(c.get("excluded_in_window"), int) else 0
++    return n, ", ".join(k for k in (c.get("excluded_in_window_by_code") or {}) if k)
++
++
++def _risks(p, groups: list, items: dict, src: str, nums_of: dict, shown_ids: set, blocked: int, out: int = 0) -> None:
++    """T11 (SPEC-05): every group's kind, rule, date, sources and category as ti-data labels (`risk.<G>.*`); per kind up to
++    RISK_MAX_PER_KIND groups of the timeline table (newest first) get a sentence slot `tin.rr.<G>` and a fact claim `risk.<G>`
++    whose fields are those labels; the table of the classified items in the timeline section; the reason when all three lists are
++    empty (`risk.empty_reason`)."""
++    sec = p.sec("timeline")
++    kind_vi = dict(RISK_KINDS)
++    by_kind: dict = {k: [] for k, _ in RISK_KINDS}
++    for g in groups:
++        kind, rule = risk_kind(g, items)
++        cats = sorted({str(items[m][1].get("category") or "").strip() for m in g.get("members") or [] if m in items} - {""})
++        fields = [f"risk.{g['id']}.{x}" for x in ("kind", "rule", "date", "sources")]
++        p.labels += [{"id": f"risk.{g['id']}.kind", "value": kind_vi[kind], "source": src},
++                     {"id": f"risk.{g['id']}.rule", "value": rule, "source": src},
++                     {"id": f"risk.{g['id']}.date", "value": str(g.get("first_at") or "")[:10] or "—", "source": src},
++                     {"id": f"risk.{g['id']}.sources", "value": ", ".join(g.get("sources") or []) or "—", "source": src}]
++        if cats:
++            p.labels.append({"id": f"risk.{g['id']}.category", "value": ", ".join(cats), "source": src})
++            fields.append(f"risk.{g['id']}.category")
++        if kind == "catalyst":
++            p.labels.append({"id": f"risk.{g['id']}.timing", "value": risk_timing(g, items, p.day), "source": src})
++            fields.append(f"risk.{g['id']}.timing")
++        by_kind[kind].append((g, rule, fields))
++    rows = []
++    room = p.rc["max_chars_out"] - sum(s.max_chars for s in p.slots)
++    pick = {}
++    for kind, _label in RISK_KINDS[:3]:                              # the first of each kind always, inside the budget (D-sa_pack-69)
++        listed = [x for x in by_kind[kind] if x[0]["id"] in shown_ids]
++        pick[kind] = []
++        if listed and room >= RISK_SLOT_MAX:
++            pick[kind] = listed[:1]
++            room -= RISK_SLOT_MAX
++        elif listed:
++            p.warnings.append(f"RISK_SENTENCE_BUDGET: no room left in max_chars_out ({p.rc['max_chars_out']}) for the {kind} sentence of "
++                              f"{listed[0][0]['id']}; its kind stays in ti-data (risk.{listed[0][0]['id']}.kind)")
++    for kind, _label in RISK_KINDS[:3]:                              # then more while the budget allows
++        listed = [x for x in by_kind[kind] if x[0]["id"] in shown_ids]
++        for x in listed[1:RISK_MAX_PER_KIND]:
++            if room >= RISK_SLOT_MAX:
++                pick[kind].append(x)
++                room -= RISK_SLOT_MAX
++    for kind, label in RISK_KINDS[:3]:
++        for g, rule, fields in pick[kind]:
++            ph = p.slot(f"tin.rr.{g['id']}", sec, "reason", may=nums_of.get(g["id"]) or [], max_chars=RISK_SLOT_MAX,
++                        instruction=TEXTS["slot_risk"].format(g=g["id"], kind=label, rule=rule))
++            p.claims.append({"id": f"risk.{g['id']}", "kind": "fact", "text": ph, "fields": fields})
++            p.context.append(TEXTS["context_risk"].format(g=g["id"], kind=label, rule=rule))
++            rows.append([label, f"{g['id']} [{src}]", str(g.get("first_at") or "")[:10], ", ".join(g.get("sources") or []), rule, ph])
++    if rows:
++        p.add(sec, "")
++        p.table(sec, TEXTS["risk_header"], rows, TEXTS["risk_caption"])
++        for kind, label in RISK_KINDS[:3]:
++            extra = len(by_kind[kind]) - len(pick[kind])
++            if extra > 0:
++                p.add(sec, TEXTS["risk_more"].format(kind=label, n=p.count_words(extra)))
++    else:
++        why = TEXTS["risk_empty_no_groups"] if not groups else TEXTS["risk_empty_other"]
++        if not groups and out:
++            why += TEXTS["risk_empty_left_out"].format(n=p.count_words(out))
++        if not groups and blocked:
++            why += TEXTS["risk_empty_blocked"].format(n=p.count_words(blocked))
++        p.labels.append({"id": "risk.empty_reason", "value": why, "source": src})
++        p.add(sec, "", why)
++    if by_kind["other"]:
++        p.add(sec, TEXTS["risk_other"].format(items=", ".join(g["id"] for g, _r, _f in by_kind["other"])))
+@@ -204,0 +401,2 @@
++    n_out, codes_out = left_out(d)
++    company_hit = company_hit or n_out > 0                # B16: news.csv is the ticker's own; an item the map left out is news of it
+@@ -210,0 +409,2 @@
++    if n_out:
++        p.add(sec("not_found"), TEXTS["left_out"].format(n=p.count_words(n_out), codes=codes_out))
+@@ -223,0 +424,6 @@
++        st = s.get("status")
++        vi = (COV_STATUS_VI["ok_items"] if s.get("kept") else COV_STATUS_VI["ok_none"]) if st == "ok" else COV_STATUS_VI.get(st, str(st))
++        p.labels.append({"id": f"cov.{s['source_id']}.status", "value": vi, "source": src})         # B4
++        note = s.get("statement_vi") or ""
++        if st != "ok" and isinstance(s.get("detail"), str) and s["detail"].strip() and not re.search(r"[0-9]", s["detail"]):
++            note = f"{note} {p.clean(s['detail'])}".strip()           # why a source has no status (no digit: no number to source)
+@@ -225 +431,5 @@
+-                    s.get("statement_vi") or ""])
++                    note])
++    snap = d.get("source_status_from_snapshot")
++    basis = "snapshot" if isinstance(snap, dict) and snap.get("state") in ("ok", "empty", "error") else \
++        ("input" if (d.get("inputs") or {}).get("source_status") else "none")
++    p.labels.append({"id": "cov.basis", "value": basis, "source": src})
+@@ -235,0 +446,2 @@
++    # ---------------------------------------------------------------------- T11: the F2 kinds, laid out last (the budget is known)
++    _risks(p, groups, items, src, nums_of, {g["id"] for g in shown}, len(blocked), left_out(d)[0])
+@@ -238 +450 @@
+-__all__ = ["build", "prepare", "thesis_rows"]
++__all__ = ["build", "prepare", "risk_kind", "risk_timing", "thesis_rows"]

@@ -1,0 +1,21 @@
+--- a/ztools/tools/zt68_peer_compare/config/peer_compare.config@0.1.0.json
++++ b/ztools/tools/zt68_peer_compare/config/peer_compare.config@0.1.0.json
+@@ -26,0 +27,4 @@
++  "npl_group2": {"label": "Tỷ lệ nợ nhóm 2", "unit": "pct", "period_column": "bank_ratio_quarter", "period_kind": "quarter", "basis": "peers.csv cột npl_group2 (SPEC-06, 30/11/2026, PROVISIONAL): dư nợ nhóm 2 chia tổng dư nợ cho vay khách hàng, % tại bank_ratio_quarter (mẫu F2 Bảng 9: nợ nhóm 2–5 trừ nợ xấu); bước dữ liệu điền, chưa có thì cột vắng"},
++  "roa": {"label": "ROA", "unit": "pct", "period_column": "last_quarter", "period_kind": "quarter", "basis": "peers_ratios.csv cột roa (SPEC-06, 30/11/2026, PROVISIONAL; hợp đồng bundle mục 3b): npat_ttm_bn của peers.csv chia bình quân tổng tài sản (BSA53) cuối last_quarter và bốn quý trước, %; bước dữ liệu điền, chưa có thì cột vắng"},
++  "net_margin_ttm_pct": {"label": "Biên lợi nhuận ròng 4 quý", "unit": "pct", "period_column": "last_quarter", "period_kind": "quarter", "basis": "peers.csv cột net_margin_ttm_pct (SPEC-06, 30/11/2026, PROVISIONAL): npat_ttm_bn chia revenue_ttm_bn, %, cùng bốn quý đến last_quarter; bước dữ liệu điền, chưa có thì cột vắng"},
++  "net_debt_to_equity": {"label": "Nợ ròng/vốn chủ", "unit": "x", "period_column": "last_quarter", "period_kind": "quarter", "basis": "peers.csv cột net_debt_to_equity (SPEC-06, 30/11/2026, PROVISIONAL): (vay ngắn hạn + vay dài hạn − tiền và tương đương tiền − đầu tư ngắn hạn) chia vốn chủ sở hữu của cổ đông mẹ tại cuối last_quarter, lần; bước dữ liệu điền, chưa có thì cột vắng"},
+@@ -29,0 +34,2 @@
++ "ratios_file": {"file": "peers_ratios.csv", "period_columns": {"credit_growth": "bank_ratio_quarter"},
++                 "status": "PROVISIONAL (SPEC-06, lỗi B3, 30/11/2026): tệp tỷ lệ của nhóm so sánh mà bước dữ liệu ghi cạnh peers.csv (hợp đồng bundle mục 3b, bundle_version 4); ô có chữ ghi đè ô cùng tên của peers.csv, kỳ lấy từ cột kỳ của tệp; credit_growth theo bank_ratio_quarter (catalog của ZT-07 ghi last_quarter cho peers.csv); vắng tệp thì như cũ"},
+@@ -35 +41 @@
+-               {"id": "gross_margin_ttm_pct", "higher_is_better": true}, {"id": "revenue_growth_ttm_pct", "higher_is_better": true},
++               {"id": "gross_margin_ttm_pct", "higher_is_better": true}, {"id": "net_margin_ttm_pct", "higher_is_better": true}, {"id": "net_debt_to_equity", "higher_is_better": false}, {"id": "revenue_growth_ttm_pct", "higher_is_better": true},
+@@ -43 +49 @@
+-               {"id": "gross_margin_ttm_pct", "higher_is_better": true}, {"id": "revenue_growth_ttm_pct", "higher_is_better": true},
++               {"id": "gross_margin_ttm_pct", "higher_is_better": true}, {"id": "net_margin_ttm_pct", "higher_is_better": true}, {"id": "net_debt_to_equity", "higher_is_better": false}, {"id": "revenue_growth_ttm_pct", "higher_is_better": true},
+@@ -51 +57 @@
+-               {"id": "gross_margin_ttm_pct", "higher_is_better": true}, {"id": "npat_ttm_bn", "higher_is_better": null},
++               {"id": "gross_margin_ttm_pct", "higher_is_better": true}, {"id": "net_margin_ttm_pct", "higher_is_better": true}, {"id": "net_debt_to_equity", "higher_is_better": false}, {"id": "npat_ttm_bn", "higher_is_better": null},
+@@ -59,0 +66 @@
++               {"id": "npl_group2", "higher_is_better": false}, {"id": "roa", "higher_is_better": true},

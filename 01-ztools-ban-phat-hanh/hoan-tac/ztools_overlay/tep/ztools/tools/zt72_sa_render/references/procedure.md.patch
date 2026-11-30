@@ -1,0 +1,5 @@
+--- a/ztools/tools/zt72_sa_render/references/procedure.md
++++ b/ztools/tools/zt72_sa_render/references/procedure.md
+@@ -45 +45 @@
+-{"status": "ok", "warnings": ["TOOL_OUTPUTS_NOT_CHECKED: 8 tool output(s) of the pack not found beside it: A-TIDATA-NOT-IN-TOOL-OUTPUT not run on them"], "meta": {"result": {"failed_slots": [], "skeleton_findings": 0, "verdict": "pass", "zt61_verdict": "pass"}}}
++{"status": "ok", "warnings": ["TOOL_OUTPUTS_NOT_CHECKED: 11 tool output(s) of the pack not found beside it: A-TIDATA-NOT-IN-TOOL-OUTPUT not run on them"], "meta": {"result": {"failed_slots": [], "skeleton_findings": 0, "verdict": "pass", "zt61_verdict": "pass"}}}

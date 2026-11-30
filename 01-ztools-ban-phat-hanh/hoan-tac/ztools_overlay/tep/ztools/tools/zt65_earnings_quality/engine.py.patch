@@ -1,0 +1,11 @@
+--- a/ztools/tools/zt65_earnings_quality/engine.py
++++ b/ztools/tools/zt65_earnings_quality/engine.py
+@@ -35,0 +36,6 @@
++
++
++def by_year(race) -> list[dict]:
++    """Giá trị từng năm của luật hai năm (B13, 30/11/2026): `value` của kiểm tra là bình quân hai năm như engine, cờ cần cả hai năm vượt
++    ngưỡng; danh sách này (năm tăng dần) để bảng in đủ hai giá trị. Chỉ thêm trường, không đổi giá trị hay cờ của engine."""
++    return [{"period": p, "value": x} for p, x in sorted(race)]
+@@ -88,0 +95 @@
++            tests[-1]["years"] = by_year(race)

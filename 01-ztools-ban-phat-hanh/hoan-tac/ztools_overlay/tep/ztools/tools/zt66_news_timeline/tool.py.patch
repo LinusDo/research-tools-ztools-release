@@ -1,0 +1,93 @@
+--- a/ztools/tools/zt66_news_timeline/tool.py
++++ b/ztools/tools/zt66_news_timeline/tool.py
+@@ -43,0 +44,2 @@
++BUNDLE_STATUS = HERE / "config" / "news_timeline.bundle_status@0.1.0.json"
++BUNDLE_STATUS_SCHEMA = HERE / "schemas" / "news_timeline.bundle_status@1.json"
+@@ -526 +528,59 @@
+-def _coverage(raw: list[dict], cat: dict, status: dict, groups: list[dict], cfg: dict) -> tuple[dict, list[str]]:
++def _bundle_status(inp: dict, cat: dict, inputs: dict, read: list) -> tuple[dict, dict | None, dict, list[str]]:
++    """B4 (PROVISIONAL D-news_timeline-30): the fetch status of each catalogue source read from the snapshot, when the caller gives
++    `bundle_dir` and no `source_status` and the news come from that bundle's news.csv. The bundle holds one fetch only (the data
++    provider's GET_NEWS, every source, `query_days` days, recorded in manifest.json datasets.<dataset>): a source the provider's
++    table carries (`provider_sources`) gets the status of that fetch (ok when the manifest is ok and its row count equals the
++    news.csv rows, empty when it gave no row, error when the two counts differ or the manifest is not ok); any other source stays
++    without a status, with the reason in its detail. Returns (status by source id, the report block, details of the sources left
++    without a status, warnings); ({}, None, {}, []) when the rule does not apply (a caller's source_status always wins)."""
++    if "source_status" in inp or "bundle_dir" not in inp or "news_csv" in inp or inputs.get("news_csv") is None:
++        return {}, None, {}, []
++    rule, data = _load(BUNDLE_STATUS, BUNDLE_STATUS_SCHEMA, "bundle_status")
++    man = pathlib.Path(inp["bundle_dir"]) / rule["manifest"]
++    if not man.is_file():                                 # not a snapshot (no manifest): no fetch to read, as before the rule
++        return {}, None, {}, []
++    rule_sha = sha256_hex(data)
++    read.append(ArtifactRef("bundle_status", BUNDLE_STATUS, rule_sha))
++    det = rule["details"]
++    block = {"rule": {"version": rule["version"], "sha256": rule_sha}, "manifest": None, "dataset": rule["dataset"],
++             "manifest_rows": None, "news_csv_rows": inputs["news_csv"]["rows"], "state": None, "provider_sources": [],
++             "not_collected": []}
++    raw = man.read_bytes()
++    read.append(ArtifactRef("manifest", man, sha256_hex(raw)))
++    block["manifest"] = {"file": man.name, "sha256": sha256_hex(raw)}
++    try:
++        m = json.loads(raw.decode("utf-8-sig"))
++    except (UnicodeDecodeError, ValueError):
++        m = None
++    ds = ((m or {}).get("datasets") or {}).get(rule["dataset"]) if isinstance(m, dict) else None
++    n = ds.get("rows") if isinstance(ds, dict) else None
++    if not isinstance(n, int) or isinstance(n, bool):
++        block["state"] = "no_dataset"
++        return {}, block, {}, [f"SOURCE_STATUS_UNAVAILABLE: {rule['manifest']} has no datasets.{rule['dataset']}.rows; every source stays not_reported"]
++    rows = inputs["news_csv"]["rows"]
++    block["manifest_rows"] = n
++    fmt = {"days": rule["query_days"], "rows": rows, "manifest_rows": n, "status": m.get("status")}
++    if m.get("status") not in rule["manifest_ok_statuses"]:
++        state, detail = "error", det["manifest_not_ok"].format(**fmt)
++    elif n != rows:
++        state, detail = "error", det["error"].format(**fmt)
++    elif rows == 0:
++        state, detail = "empty", det["empty"].format(**fmt)
++    else:
++        state, detail = "ok", det["ok"].format(**fmt)
++    block["state"] = state
++    provider = {x.upper() for x in rule["provider_sources"]}
++    status, notes = {}, {}
++    for s in cat["sources"]:
++        names = {s["id"].upper(), *(a.upper() for a in s["aliases"])}
++        if names & provider:
++            status[s["id"]] = {"status": state, "detail": detail}
++            block["provider_sources"].append(s["id"])
++        else:
++            notes[s["id"]] = det["not_collected"]
++            block["not_collected"].append(s["id"])
++    warn = [] if state == "ok" else [f"SOURCE_STATUS_FROM_SNAPSHOT: {state}: {detail}"]
++    return status, block, notes, warn
++
++
++def _coverage(raw: list[dict], cat: dict, status: dict, groups: list[dict], cfg: dict, notes: dict | None = None) -> tuple[dict, list[str]]:
+@@ -541 +601 @@
+-                     "detail": rep.get("detail") if rep else None, "received": len(mine), "kept": kept, "dropped": dropped,
++                     "detail": rep.get("detail") if rep else (notes or {}).get(sid), "received": len(mine), "kept": kept, "dropped": dropped,
+@@ -655,0 +716 @@
++    left_out = [r for r in raw_items if not r["_cat"]["include"]] if apply else []
+@@ -659,0 +721,8 @@
++    if apply:                                             # B16: the items the map leaves out inside the window, by code
++        inside: dict[str, int] = {}
++        for r in left_out:
++            when = parse_when(r["published_at"], tz) if not _blank(r.get("published_at")) else None
++            if when is not None and _where(when, w) is None:
++                inside[r["_cat"]["code"] or ""] = inside.get(r["_cat"]["code"] or "", 0) + 1
++        cat_block["excluded_in_window"] = sum(inside.values())
++        cat_block["excluded_in_window_by_code"] = dict(sorted(inside.items()))
+@@ -676,0 +746,4 @@
++    given = dict(status)                                  # the caller's statuses, as the inputs block reports them
++    snap_status, snap_block, snap_notes, snap_warn = _bundle_status(inp, cat, inputs, read)     # B4: only without source_status
++    status.update(snap_status)
++    warnings += snap_warn
+@@ -729 +802 @@
+-    coverage, cov_warn = _coverage(raw_items, cat, status, groups, cfg)
++    coverage, cov_warn = _coverage(raw_items, cat, status, groups, cfg, snap_notes)
+@@ -773 +846 @@
+-        "inputs": {**inputs, "source_status": [{"source_id": k, **v} for k, v in sorted(status.items())]},
++        "inputs": {**inputs, "source_status": [{"source_id": k, **v} for k, v in sorted(given.items())]},
+@@ -782,0 +856 @@
++        **({"source_status_from_snapshot": snap_block} if snap_block is not None else {}),

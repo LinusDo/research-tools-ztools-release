@@ -1,0 +1,5 @@
+--- a/ztools/tools/zt71_sa_pack/references/procedure.md
++++ b/ztools/tools/zt71_sa_pack/references/procedure.md
+@@ -46 +46 @@
+-{"status": "ok", "warnings": [], "meta": {"result": {"agent": "sa-ho-so", "facts": 36, "slots": 6, "status": "partial"}}}
++{"status": "ok", "warnings": [], "meta": {"result": {"agent": "sa-ho-so", "facts": 40, "slots": 6, "status": "partial"}}}

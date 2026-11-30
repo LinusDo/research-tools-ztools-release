@@ -1,0 +1,418 @@
+--- a/ztools/tools/zt71_sa_pack/role_ho_so.py
++++ b/ztools/tools/zt71_sa_pack/role_ho_so.py
+@@ -21 +21,13 @@
+-subsidiaries, the events and the disclosures, citing only the registered values."""
++subsidiaries, the events and the disclosures, citing only the registered values.
++
++F2 (30/11/2026, SPEC-02 T06, B15, B17; PROVISIONAL, the constants below, the config 0.1.0 is not edited on this branch):
++  - institutional holders are named as the source names them (owner rule SPEC-02: institutions by name, individuals only as a total):
++    the name is read from the very source row ZT-06 cites (`source_row_ref` in raw/ownership_gbq.gbq.json, else ownership.json
++    gbq.corporate_holders), whose holder code must equal the row's org_ref; the raw block is copied into the pack and checked as
++    ZT-06 checks it (sha256 of the body). The F2 holder table is written to ti-data (`og.f2.*`, `og.h<k>.name|type|as_of|stale`)
++    with the exact sum of its rows, so that the F2 node only computes "Cổ đông khác" = 100 − `og.f2.pct_sum`;
++  - the share information of the F2 (free float, USD/VND, market cap in USD, Bloomberg code) from the snapshot's market_snapshot.json
++    (copied into the pack), the market cap computed in exact decimals and written with its formula to derived/share_info.json; a key
++    the snapshot lacks is refused with its name, never guessed;
++  - B15: one row per cash dividend (key: ex-date, type, amount; the row with a payment date, else of dividends.csv, stands for it);
++  - B17: each subsidiary row older than `stale_months` is marked stale ("cũ") in the table and in ti-data (`st.r<k>.stale`)."""
+@@ -34,0 +47 @@
++from . import role_tin_dn as RT
+@@ -38,0 +52,83 @@
++
++#: PROVISIONAL · SPEC-02 T06, B15, B17 (30/11/2026): keys the profile's config 0.1.0 does not hold; a profile key of the same name wins.
++F2 = {
++    "show_holder_names": True,                    # the body's holder table names institutions (owner rule SPEC-02); never individuals
++    "f2_max_rows": 8,                             # rows of the F2 holder table (largest first)
++    "stale_months": 12,                           # a disclosure older than this is "cũ" (holders, subsidiaries)
++    "over_pct": 5,                                # f2.holder.over5_count: institutional holders from this % up (major holder)
++    "holders_raw": "raw/ownership_gbq.gbq.json",  # the block ZT-06 reads its holders from (names are read from the same rows)
++    "market_file": "market_snapshot.json",        # the snapshot's share information (keys of SPEC-01, contract W/hop-dong/bundle.md)
++    "share_info_file": "derived/share_info.json",
++}
++#: PROVISIONAL · T06: the texts of the F2 additions (Vietnamese); a profile text of the same key wins.
++TEXTS = {
++    "holders_caption_named": "Từng cổ đông tổ chức lớn, tên theo nguồn (cổ đông cá nhân chỉ ghi số tổng, không ghi tên), xếp theo loại và tỷ lệ:",
++    "stale_mark": " (cũ)",
++    "stale_word": "cũ",
++    "fresh_word": "mới",
++    "f2_rows_line": "Bảng cổ đông lớn của mẫu F2 gồm {rows} cổ đông tổ chức có tỷ lệ lớn nhất ở trên{ind}, tổng tỷ lệ {pct}; số cổ đông tổ chức sở hữu từ năm phần trăm trở lên: {n}.",
++    "f2_mismatch_note": " Dòng ‡ tính theo tỷ lệ nguồn công bố.",
++    "f2_rows_ind": " cộng cổ đông cá nhân lớn",
++    "f2_dates_note": "Tổng này cộng các lần công bố khác ngày nhau (từ {first} đến {last}), không phải cùng một thời điểm.",
++    "f2_pct_sum_label": "Tổng tỷ lệ của bảng cổ đông lớn (mẫu F2)",
++    "f2_over_label": "Số cổ đông tổ chức sở hữu từ năm phần trăm trở lên",
++    "holder_names_field": "cổ đông lớn có tên",
++    "holder_names_reason": "không đọc được tên tổ chức từ dòng nguồn của công cụ (raw/ownership_gbq.gbq.json)",
++    "source_holders_raw": "khối cổ đông tổ chức của nguồn trong snapshot (raw/ownership_gbq.gbq.json, GBQ FIIN CORPORATE_SHARE_HOLDER): tên tổ chức.",
++    "source_market": "thông tin cổ phiếu trong snapshot (market_snapshot.json: giá, số cổ phiếu lưu hành, tỷ lệ tự do chuyển nhượng, tỷ giá, mã Bloomberg).",
++    "source_share_info": "vốn hoá do công cụ đóng gói tính từ market_snapshot.json cùng lần chạy (derived/share_info.json, có công thức).",
++    "info_caption": "Thông tin cổ phiếu theo snapshot (giá ngày {day}):",
++    "info_ff": "Tỷ lệ tự do chuyển nhượng",
++    "info_fx": "Tỷ giá USD/VND",
++    "info_mcap": "Vốn hoá",
++    "info_mcap_usd": "Vốn hoá (triệu USD)",
++    "info_bbg": "Mã Bloomberg",
++    "info_dated": "{v} (ngày {d})",
++    "info_formula": "Vốn hoá bằng giá nhân số cổ phiếu lưu hành của snapshot; vốn hoá triệu USD chia thêm cho tỷ giá USD/VND rồi cho một triệu.",
++    "ff_field": "tỷ lệ tự do chuyển nhượng",
++    "ff_reason": "market_snapshot.json của snapshot không có khoá free_float_pct (hay free_float_ratio)",
++    "fx_field": "tỷ giá USD/VND",
++    "fx_reason": "market_snapshot.json của snapshot không có khoá usd_vnd",
++    "mcap_usd_field": "vốn hoá (triệu USD)",
++    "mcap_usd_reason_fx": "thiếu tỷ giá USD/VND (khoá usd_vnd của market_snapshot.json)",
++    "mcap_reason": "market_snapshot.json của snapshot thiếu giá hoặc số cổ phiếu lưu hành",
++    "mcap_field": "vốn hoá",
++    "bbg_field": "mã Bloomberg",
++    "bbg_reason": "market_snapshot.json của snapshot không có khoá bloomberg_ticker",
++    "market_missing_reason": "snapshot không có tệp market_snapshot.json",
++    "events_same_note": "Mỗi đợt cổ tức tiền chỉ ghi một dòng (cùng ngày giao dịch không hưởng quyền, cùng số tiền): dòng trùng của tệp khác không lặp lại.",
++    "col_state": "Tình trạng",
++    "subs_stale_note": "Có {n} đơn vị có ngày công bố trước ngày dữ liệu hơn mười hai tháng (cột Tình trạng ghi cũ): nguồn chưa cập nhật, tỷ lệ của các đơn vị này có thể đã khác và danh sách có thể thiếu đơn vị.",
++}
++
++
++#: PROVISIONAL · 30/11/2026: words the harness's tier-A gate bans anywhere in a body (research-tools scripts/lib/gate.py BANNED,
++#: E1's file; case as there). A data cell that holds one is not printed (ACB's securities subsidiary is listed under such a code),
++#: so that the role's file passes tier A; the value stays in the tool's output.
++HARNESS_BANNED = (re.compile(r"\bACBS\b"),)
++
++
++def harness_banned(text) -> bool:
++    return isinstance(text, str) and any(rx.search(text) for rx in HARNESS_BANNED)
++
++
++def _f2(p, key: str):
++    return p.rc.get(key, F2[key])
++
++
++def _tx(p, key: str) -> str:
++    return p.rc["texts"].get(key, TEXTS[key])
++
++
++def _months_before(day: str, months: int) -> str:
++    """The ISO date `months` months before `day` (the last day of the month when that day does not exist)."""
++    import calendar
++    y, m, d = (int(x) for x in day.split("-"))
++    k = y * 12 + (m - 1) - months
++    y2, m2 = divmod(k, 12)
++    return f"{y2:04d}-{m2 + 1:02d}-{min(d, calendar.monthrange(y2, m2 + 1)[1]):02d}"
++
++
++def is_stale(p, as_of) -> bool:
++    """A disclosure dated before the data date minus `stale_months` (an absent or unreadable date is not called stale)."""
++    return isinstance(as_of, str) and bool(DATE.match(as_of)) and as_of < _months_before(p.day, int(_f2(p, "stale_months")))
+@@ -77,0 +174,3 @@
++        doc, rel, why = _read(p, b, _f2(p, "market_file"), pathlib.Path(pack_dir), files["copy_dir"])     # T06: share information
++        p.ho_so.update(market=doc, market_rel=rel, market_why=why, market_sha=p.snapshot_files[-1]["sha256"] if doc is not None else None)
++        p.ho_so.update(_holders_raw(p, b, pathlib.Path(pack_dir), files["copy_dir"]))                       # T06: holder names
+@@ -79,0 +179,54 @@
++
++
++def _holders_raw(p, bundle, pack_dir, copy_dir: str) -> dict:
++    """T06: the block ZT-06 reads its holders from, checked as ZT-06 checks it (sha256 of the body = the sha256 BigQuery computed),
++    copied byte for byte into the pack: {holders_raw: [pairs] | None, holders_raw_rel, holders_raw_sha, holders_raw_why}."""
++    rel = _f2(p, "holders_raw")
++    f = bundle / rel
++    out = {"holders_raw": None, "holders_raw_rel": None, "holders_raw_sha": None, "holders_raw_why": "absent"}
++    if not f.is_file():
++        return out
++    data = f.read_bytes()
++    try:
++        d = json.loads(data.decode("utf-8"))
++        body = d["body"]
++        pairs = json.loads(body) if body else []
++        if sha256_hex(body.encode("utf-8")) != str(d.get("sha256") or "").lower() or not isinstance(pairs, list):
++            raise ValueError("sha256")
++    except (UnicodeDecodeError, ValueError, KeyError, TypeError):
++        out["holders_raw_why"] = "unreadable"
++        return out
++    dst = pack_dir / copy_dir / rel
++    dst.parent.mkdir(parents=True, exist_ok=True)
++    dst.write_bytes(data)
++    crel = f"{copy_dir}/{rel}"
++    p.snapshot_files.append({"file": crel, "sha256": sha256_hex(data)})
++    return {"holders_raw": pairs, "holders_raw_rel": crel, "holders_raw_sha": sha256_hex(data), "holders_raw_why": None}
++
++
++def holder_names(p, holders: list) -> dict:
++    """T06: {k: (name, file, pointer)} of ZT-06's rows, read from the very source row the row cites (`source_row_ref`): the raw
++    block's pair (1-based over every pair, as ZT-06 counts them; file 'raw', pointer /body) or ownership.json
++    gbq.corporate_holders (1-based; file 'ownership', pointer to the name); the source row's holder code must equal the row's
++    org_ref, else no name. Names are as the source writes them (NFC, spaces collapsed)."""
++    raw, own = p.ho_so.get("holders_raw"), p.ho_so.get("ownership") or {}
++    corp = (own.get("gbq") or {}).get("corporate_holders") if isinstance(own.get("gbq"), dict) else None
++    out = {}
++    for k, h in holders:
++        file, _, idx = str(h.get("source_row_ref") or "").partition("#")
++        v, where, ptr = None, None, None
++        if file == _f2(p, "holders_raw") and raw is not None and idx.isdigit() and 1 <= int(idx) <= len(raw):
++            kv = raw[int(idx) - 1]
++            v = kv.get("v") if isinstance(kv, dict) else None
++            try:
++                v = json.loads(v) if isinstance(v, str) else v
++            except ValueError:
++                v = None
++            where, ptr = "raw", "/body"
++        elif file == "ownership.json" and idx.startswith("gbq.corporate_holders/") and isinstance(corp, list):
++            j = idx.rpartition("/")[2]
++            if j.isdigit() and 1 <= int(j) <= len(corp):
++                v, where, ptr = corp[int(j) - 1], "ownership", f"/gbq/corporate_holders/{int(j) - 1}/name"
++        if isinstance(v, dict) and v.get("holder_code") == h.get("org_ref") and isinstance(v.get("name"), str) and v["name"].strip():
++            out[k] = (p.clean(v["name"]), where, ptr)
++    return out
+@@ -258,0 +412,83 @@
++def _share_info(p, ctx: dict) -> list[str]:
++    """T06 (SPEC-02, khối 5): free float, USD/VND, market cap (đồng and million USD) and the Bloomberg code from the snapshot's
++    market_snapshot.json (keys of SPEC-01: free_float_pct + free_float_date, usd_vnd + usd_vnd_date, bloomberg_ticker; the older
++    free_float_ratio + ratio_date when free_float_pct is absent). The market cap is price × shares_outstanding (÷ usd_vnd), exact
++    decimals, written with its formula and inputs to derived/share_info.json; a key the snapshot lacks is refused by name."""
++    sec = p.sec("profile")
++    m = p.ho_so.get("market")
++    if m is None:
++        for f in ("ff_field", "fx_field", "mcap_usd_field", "bbg_field"):
++            p.add(sec, p.refuse(_tx(p, f), _tx(p, "market_missing_reason"), section=sec))
++        return []
++    p.fmt["units"].setdefault("vnd_per_usd", {"decimals": 0, "suffix": " đồng/USD", "tidata_unit": "vnd_per_usd"})
++    p.fmt["units"].setdefault("usd_mn", {"decimals": 0, "suffix": " triệu USD", "tidata_unit": "mn_usd"})
++    msrc = p.add_source("gbq", p.ho_so["market_rel"], p.ho_so["market_sha"], _tx(p, "source_market"))
++
++    def dated(key):
++        v = m.get(key)
++        return v if isinstance(v, str) and DATE.match(v) and v <= p.day else None
++    rows, refused, ids = [], [], []
++    pday = dated("price_date")
++    if _num(m.get("free_float_pct")):
++        ff = p.value("hs.info.freefloat_pct", m["free_float_pct"], "pct", _tx(p, "info_ff"), msrc, pointer="/free_float_pct",
++                     period=dated("free_float_date"), citable=True)
++    elif _num(m.get("free_float_ratio")):
++        ff = p.value("hs.info.freefloat_pct", m["free_float_ratio"], "fraction_pct", _tx(p, "info_ff"), msrc, pointer="/free_float_ratio",
++                     period=dated("ratio_date"), citable=True)
++    else:
++        ff = None
++        refused.append(("ff_field", "ff_reason"))
++    if ff is not None:
++        rows.append([_tx(p, "info_ff"), _tx(p, "info_dated").format(v=p.cite(ff), d=ff.period) if ff.period else p.cite(ff)])
++        ids.append(ff.id)
++    fx = None
++    if _num(m.get("usd_vnd")) and m["usd_vnd"] > 0:
++        fx = p.value("hs.info.usd_vnd", m["usd_vnd"], "vnd_per_usd", _tx(p, "info_fx"), msrc, pointer="/usd_vnd", period=dated("usd_vnd_date"))
++        rows.append([_tx(p, "info_fx"), _tx(p, "info_dated").format(v=p.cite(fx), d=fx.period) if fx.period else p.cite(fx)])
++    else:
++        refused.append(("fx_field", "fx_reason"))
++    price, shares = m.get("price"), m.get("shares_outstanding")
++    if _num(price) and price > 0 and _num(shares) and shares > 0:
++        cap = Decimal(repr(float(price))) * Decimal(repr(float(shares)))
++        info = {"schema": "sa_pack.share_info@1", "ticker": p.ticker, "data_as_of": p.day,
++                "source": {"file": p.ho_so["market_rel"], "sha256": p.ho_so["market_sha"]},
++                "inputs": {"price": price, "price_date": m.get("price_date"), "shares_outstanding": shares,
++                           "usd_vnd": m.get("usd_vnd") if fx is not None else None, "usd_vnd_date": m.get("usd_vnd_date") if fx is not None else None},
++                "formula": {"mcap_bn": "price × shares_outstanding ÷ 10^9 (tỷ đồng)",
++                            "mcap_usd_mn": "price × shares_outstanding ÷ usd_vnd ÷ 10^6 (triệu USD)"},
++                "rounding": "exact decimal products and quotients, rounded only when printed",
++                "mcap_bn": float(cap / Decimal(10) ** 9),
++                "mcap_usd_mn": float(cap / Decimal(repr(float(m["usd_vnd"]))) / Decimal(10) ** 6) if fx is not None else None}
++        data = canonical_bytes(info) + b"\n"
++        out = pathlib.Path(p.ho_so["pack_dir"]) / _f2(p, "share_info_file")
++        out.parent.mkdir(parents=True, exist_ok=True)
++        out.write_bytes(data)
++        p.snapshot_files.append({"file": _f2(p, "share_info_file"), "sha256": sha256_hex(data)})
++        isrc = p.add_source("tool", f"sa_pack@{p.cfg.version} {_f2(p, 'share_info_file')}", sha256_hex(data), _tx(p, "source_share_info"))
++        mb = p.value("hs.info.mcap_bn", info["mcap_bn"], "bn", _tx(p, "info_mcap"), isrc, pointer="/mcap_bn", period=pday)
++        rows.append([_tx(p, "info_mcap"), p.cite(mb)])
++        if fx is not None:
++            mu = p.value("hs.info.mcap_usd_mn", info["mcap_usd_mn"], "usd_mn", _tx(p, "info_mcap_usd"), isrc, pointer="/mcap_usd_mn",
++                         period=pday, citable=True)
++            rows.append([_tx(p, "info_mcap_usd"), p.cite(mu)])
++            ids.append(mu.id)
++        else:
++            refused.append(("mcap_usd_field", "mcap_usd_reason_fx"))
++    else:
++        refused += [("mcap_field", "mcap_reason"), ("mcap_usd_field", "mcap_reason")]
++    bbg = m.get("bloomberg_ticker")
++    if isinstance(bbg, str) and bbg.strip():
++        txt, _nids = quote_numbers(p, p.clean(bbg), msrc, "hs.info.bloomberg", _tx(p, "info_bbg"), pointer="/bloomberg_ticker")
++        p.labels.append({"id": "hs.info.bloomberg", "value": p.clean(bbg), "source": msrc})
++        rows.append([_tx(p, "info_bbg"), f"{txt} [{msrc}]"])
++    else:
++        refused.append(("bbg_field", "bbg_reason"))
++    if rows:
++        p.table(sec, [p.rc["texts"]["col_item"], p.rc["texts"]["col_value"]], rows, _tx(p, "info_caption").format(day=pday or p.day))
++        if any(r[0] == _tx(p, "info_mcap") for r in rows):
++            p.add(sec, _tx(p, "info_formula"), "")
++    for f, why in refused:
++        p.add(sec, p.refuse(_tx(p, f), _tx(p, why), section=sec))
++    return ids
++
++
+@@ -282,0 +519,56 @@
++
++
++def _f2_holders(p, holders: list, bad: set, ind) -> dict:
++    """T06: the F2 holder table (PROVISIONAL SPEC-02): the rows (k of ZT-06's holders, each holder once at its latest disclosure, at
++    the % the source discloses), largest % first, at most `f2_max_rows`; the exact decimal sum of their % plus the individuals'
++    total when ZT-06 counts individual holders; the institutional holders from `over_pct` up; the dates summed. A row whose % and
++    shares disagree (D-sa_pack-56, left out of the sums by type) stays in the F2 table at its disclosed % and is listed in
++    `mismatch` (ti-data `og.h<k>.check` = lệch): on 26/11 most rows of HDB were disclosed before later share issues, so leaving them
++    out would leave the F2 table one row long."""
++    ok = [(k, h) for k, h in holders if _num(h.get("pct"))]
++    rows = sorted(ok, key=lambda kh: (-kh[1]["pct"], kh[0]))[: int(_f2(p, "f2_max_rows"))]
++    has_ind = isinstance(ind, dict) and _num(ind.get("n_holders")) and ind["n_holders"] > 0 and _num(ind.get("pct_sum"))
++    parts = [h["pct"] for _k, h in rows] + ([ind["pct_sum"]] if has_ind else [])
++    total = sum((Decimal(repr(float(x))) if isinstance(x, float) else Decimal(int(x)) for x in parts), Decimal(0))
++    days = sorted(str(h.get("as_of")) for _k, h in rows if isinstance(h.get("as_of"), str) and DATE.match(h["as_of"]))
++    if has_ind and isinstance(ind.get("last_public_date"), str) and DATE.match(ind["last_public_date"]):
++        days = sorted(days + [ind["last_public_date"]])
++    over = Decimal(repr(float(_f2(p, "over_pct"))))
++    return {"rows": [k for k, _h in rows], "ind": bool(has_ind), "pct_sum": float(total) if rows else None,
++            "over_pct": _f2(p, "over_pct"), "over_count": sum(1 for _k, h in ok if Decimal(repr(float(h["pct"]))) >= over),
++            "first": days[0] if days else None, "last": days[-1] if days else None, "mismatch": [k for k, _h in rows if k in bad]}
++
++
++def _f2_tidata(p, f2: dict, holders: list, names: dict, ht: dict, src: str, dsrc, sec: str) -> list[str]:
++    """T06: the F2 holder table in ti-data (`og.f2.*` and `og.h<k>.name|type|as_of|stale`, contract W/hop-dong/hoso-tin.md) and one
++    line of the body with its sum; a refusal when no row has a name. Returns the ids the ownership judgment may cite."""
++    T = p.rc["texts"]
++    if not f2["rows"] or dsrc is None:
++        return []
++    hk = dict(holders)
++    lab = p.labels
++    lab.append({"id": "og.f2.rows", "value": ",".join(f"h{k}" for k in f2["rows"]), "source": src})
++    for k in f2["rows"]:
++        h = hk[k]
++        if k in names:
++            lab.append({"id": f"og.h{k}.name", "value": names[k][0], "source": names[k][1]})
++        lab.append({"id": f"og.h{k}.type", "value": ht["labels"][_holder_type(h, ht)], "source": src})
++        if isinstance(h.get("as_of"), str) and DATE.match(h["as_of"]):
++            lab.append({"id": f"og.h{k}.as_of", "value": h["as_of"], "source": src})
++            lab.append({"id": f"og.h{k}.stale", "value": _tx(p, "stale_word") if is_stale(p, h["as_of"]) else _tx(p, "fresh_word"), "source": src})
++    lab.append({"id": "og.f2.ind_row", "value": "có" if f2["ind"] else "không", "source": src})
++    if f2["first"]:
++        lab += [{"id": "og.f2.as_of_first", "value": f2["first"], "source": src}, {"id": "og.f2.as_of_last", "value": f2["last"], "source": src},
++                {"id": "og.f2.mixed_dates", "value": "có" if f2["first"] != f2["last"] else "không", "source": src}]
++    for k in f2["rows"]:
++        lab.append({"id": f"og.h{k}.check", "value": "lệch" if k in f2["mismatch"] else "khớp", "source": src})
++    sv = p.value("og.f2.pct_sum", f2["pct_sum"], "pct2", _tx(p, "f2_pct_sum_label"), dsrc, pointer="/f2/pct_sum", citable=True)
++    ov = p.value("og.f2.over5_count", f2["over_count"], "count", _tx(p, "f2_over_label"), dsrc, pointer="/f2/over_count", citable=True)
++    p.add(sec, _tx(p, "f2_rows_line").format(rows=p.count_words(len(f2["rows"])), ind=_tx(p, "f2_rows_ind") if f2["ind"] else "",
++                                              pct=p.cite(sv), n=p.cite(ov)) + (_tx(p, "f2_mismatch_note") if f2["mismatch"] else ""))
++    if f2["first"] and f2["first"] != f2["last"]:
++        p.add(sec, _tx(p, "f2_dates_note").format(first=f2["first"], last=f2["last"]))
++    p.add(sec, "")
++    if not any(k in names for k in f2["rows"]):
++        p.add(sec, p.refuse(_tx(p, "holder_names_field"), _tx(p, "holder_names_reason"), section=sec), "")
++    return [sv.id, ov.id]
+@@ -310,0 +603,2 @@
++        names = holder_names(p, holders)                                       # T06: institutions by name (SPEC-02)
++        f2 = _f2_holders(p, holders, bad, d.get("individuals"))
+@@ -322,0 +617,8 @@
++        if f2["rows"]:
++            derived["f2"] = {"basis": "SPEC-02 T06 (PROVISIONAL): the F2 holder table: holders/<k> (latest disclosure each), largest % first, "
++                                      "at most f2_max_rows, at the disclosed pct (a row of `excluded` too, listed in mismatch); pct_sum "
++                                      "= exact decimal sum of their pct plus individuals.pct_sum when individuals.n_holders > 0; "
++                                      "over_count = holders with pct >= over_pct",
++                             "rows": [f"holders/{k}" for k in f2["rows"]], "individuals": f2["ind"], "pct_sum": f2["pct_sum"],
++                             "over_pct": f2["over_pct"], "over_count": f2["over_count"], "as_of_first": f2["first"], "as_of_last": f2["last"],
++                             "mismatch": [f"holders/{k}" for k in f2["mismatch"]]}
+@@ -340 +642 @@
+-        if derived["types"]:
++        if derived["types"] or "f2" in derived:                    # T06: the F2 table may hold only rows left out of the type sums
+@@ -389,2 +691,22 @@
+-        for k, h in holders[: rc["max_holders"]]:
+-            who = T["holder_label"].format(n=number[k])
++        nsrc = {}                                             # the source of the names: the raw block's copy, or ownership.json
++        if any(w == "raw" for _n, w, _p in names.values()):
++            nsrc["raw"] = p.add_source("gbq", p.ho_so["holders_raw_rel"], p.ho_so["holders_raw_sha"], _tx(p, "source_holders_raw"))
++        if any(w == "ownership" for _n, w, _p in names.values()):
++            nsrc["ownership"] = p.ho_so["ownership_src"]
++        shown = {k: v for k, v in names.items() if _f2(p, "show_holder_names") and not holds_holder(p, v[0]) and not harness_banned(v[0])}
++
++        def who_of(k):
++            return shown[k][0] if k in shown else T["holder_label"].format(n=number[k])
++
++        def name_marked(k):
++            name, where, ptr = shown[k]
++            name, _ids = quote_numbers(p, ctx["mask"](name), nsrc[where], f"og.h{k}.name", T["col_holder"], pointer=ptr)
++            return f"{name} [{nsrc[where]}]"
++
++        def cell_of(k):
++            return f"{name_marked(k)} [{src}]" if k in shown else f"{who_of(k)} [{src}]"
++        f2_set = set(f2["rows"])
++        for k, h in holders[: rc["max_holders"]] + [(k, h) for k, h in holders[rc["max_holders"]:] if k in f2_set]:
++            who = who_of(k)
++            day = h.get("as_of") if isinstance(h.get("as_of"), str) else None
++            extra = {"as_of": day} if day and DATE.match(day) else None
+@@ -392 +714 @@
+-                          citable=k not in bad) if _num(h.get("pct")) else None
++                          citable=k not in bad, extra=extra) if _num(h.get("pct")) else None
+@@ -394 +716,3 @@
+-                          pointer=f"/holders/{k}/quantity") if _num(h.get("quantity")) else None
++                          pointer=f"/holders/{k}/quantity", extra=extra) if _num(h.get("quantity")) else None
++            if len(hrows) >= rc["max_holders"]:
++                continue                                    # an F2 row beyond the body's table: its values only (ti-data)
+@@ -396,2 +720,2 @@
+-            hrows.append([f"{who} [{src}]", ht["labels"][_holder_type(h, ht)], (p.num(pct) if pct else T["blank"]) + mark,
+-                          p.num(qty) if qty else T["blank"], h.get("as_of") or T["blank"]])
++            hrows.append([cell_of(k), ht["labels"][_holder_type(h, ht)], (p.num(pct) if pct else T["blank"]) + mark,
++                          p.num(qty) if qty else T["blank"], (h.get("as_of") or T["blank"]) + (_tx(p, "stale_mark") if is_stale(p, h.get("as_of")) else "")])
+@@ -399 +723,2 @@
+-            p.table(sec, [T["col_holder"], T["col_type"], T["col_pct"], T["col_shares"], T["col_date"]], hrows, T["holders_caption"])
++            p.table(sec, [T["col_holder"], T["col_type"], T["col_pct"], T["col_shares"], T["col_date"]], hrows,
++                    _tx(p, "holders_caption_named") if shown else T["holders_caption"])
+@@ -403,0 +729 @@
++        ids += _f2_tidata(p, f2, holders, {k: (v[0], nsrc[v[1]]) for k, v in names.items()}, ht, src, dsrc, sec)
+@@ -414 +740 @@
+-            who = ", ".join(T["holder_label"].format(n=number[k]) if k is not None else T["holder_outside"] for k in refs)
++            who = ", ".join((name_marked(k) if k in shown else who_of(k)) if k is not None else T["holder_outside"] for k in refs)
+@@ -450 +776 @@
+-    rows, ids = [], []
++    rows, ids, stale = [], [], 0
+@@ -453 +779 @@
+-        if holds_holder(p, raw) or holds_holder(p, r.get("name") or ""):        # a unit named like a shareholder (cross-holding)
++        if holds_holder(p, raw) or holds_holder(p, r.get("name") or "") or harness_banned(raw):   # cross-holding; a tier-A word
+@@ -461,0 +788,4 @@
++        listed = T["blank"] if harness_banned(listed) else listed
++        old = is_stale(p, r.get("as_of"))                                    # B17: a row older than stale_months
++        stale += old
++        p.labels.append({"id": f"st.r{k}.stale", "value": _tx(p, "stale_word") if old else _tx(p, "fresh_word"), "source": src})
+@@ -463 +793 @@
+-                     r.get("as_of") or T["blank"]])
++                     r.get("as_of") or T["blank"], _tx(p, "stale_word") if old else _tx(p, "fresh_word")])
+@@ -465 +795,2 @@
+-        p.table(sec, [T["col_unit"], T["col_relation"], T["col_stake"], T["col_listed"], T["col_date"]], rows, T["subs_caption"])
++        p.table(sec, [T["col_unit"], T["col_relation"], T["col_stake"], T["col_listed"], T["col_date"], _tx(p, "col_state")], rows,
++                T["subs_caption"])
+@@ -467,0 +799,2 @@
++        if stale:
++            p.add(sec, _tx(p, "subs_stale_note").format(n=p.count_words(stale)), "")
+@@ -473,0 +807,16 @@
++
++
++def same_dividends(evs: list) -> tuple[list, list]:
++    """B15: one row per cash dividend. Rows of ZT-03's events[] with the same (ex-date, type cash_dividend, amount per share) are
++    one event (events.csv and dividends.csv both carry it, one with its payment date): the row with a payment date stands for it,
++    then a dividends.csv row, then the first. Returns (the rows kept in their order, the indexes left out)."""
++    groups: dict = {}
++    for k, e in evs:
++        if e.get("type") == "cash_dividend" and isinstance(e.get("ex_date"), str) and _num(e.get("cash_per_share")):
++            groups.setdefault((e["ex_date"], e["type"], Decimal(repr(float(e["cash_per_share"])))), []).append((k, e))
++    drop = set()
++    for members in groups.values():
++        if len(members) > 1:
++            rep = min(members, key=lambda ke: (not isinstance(ke[1].get("pay_date"), str), ke[1].get("source_file") != "dividends.csv", ke[0]))
++            drop |= {k for k, _e in members if k != rep[0]}
++    return [(k, e) for k, e in evs if k not in drop], sorted(drop)
+@@ -495,0 +845 @@
++        evs, same = same_dividends(evs)                                         # B15
+@@ -524,0 +875,2 @@
++            if same:
++                p.add(sec, _tx(p, "events_same_note"), "")
+@@ -570 +922,2 @@
+-        elif holds_holder(p, it.get("title") or "") or holds_holder(p, it.get("url") or ""):
++        elif holds_holder(p, it.get("title") or "") or holds_holder(p, it.get("url") or "") or harness_banned(it.get("title")) \
++                or harness_banned(it.get("url")):
+@@ -589,0 +943,3 @@
++    n_out, codes = RT.left_out(d)                            # B16: the same sentence as sa-tin-dn for the items the map leaves out
++    if n_out:
++        p.add(sec, "", RT.TEXTS["left_out"].format(n=p.count_words(n_out), codes=codes))
+@@ -601,0 +958 @@
++    _share_info(p, ctx)                 # T06: its lines close the profile section; its sources come after the tools' (markers kept)

@@ -1,0 +1,19 @@
+--- a/ztools/tools/zt69_cycle_position/business.py
++++ b/ztools/tools/zt69_cycle_position/business.py
+@@ -26 +26,4 @@
+-                   "statements_cf": "bundle:statements/cf.csv", "ratios": "bundle:ratios.csv"}
++                   "statements_cf": "bundle:statements/cf.csv", "ratios": "bundle:ratios.csv",
++                   # thêm 30/11/2026 (vai K, ZT-64 0.2.0 đọc bundle bản 5, W/hop-dong/bundle.md mục 3c): tệp riêng của ngân hàng
++                   "statements_is_bank": "bundle:statements/is_bank.csv", "statements_bs_bank": "bundle:statements/bs_bank.csv",
++                   "statements_cf_bank": "bundle:statements/cf_bank.csv", "ratios_bank": "bundle:ratios_bank.csv"}
+@@ -162,0 +166,10 @@
++    nv = cfg["texts"].get("business_no_values")
++    if nv and recs and not any(r["state"] == "ok" for r in recs):
++        # 30/11/2026 (vai K, B1): ngân hàng qua được luật quý của ZT-64 0.2.0 nhưng snapshot không có chuỗi tỷ lệ quý (ratios.csv
++        # trống, không có loans_gross): không chỉ số nào có số ở quý đánh giá, phần này là THIẾU ĐẦU VÀO với nguồn còn thiếu
++        srcs = sorted({nv["sources"].get(next(iter(k["zt64"]["src"]), ""), nv["sources"]["_default"]) for k in kpis})
++        why = K.missing_text(cfg, f"pha chu kỳ kinh doanh {period['quarter']}",
++                             nv["reason"].format(items=", ".join(r["label"] for r in recs), quarter=period["quarter"], sources=", ".join(srcs)))
++        return ({"state": "missing", "template": tname, "period": period["quarter"], "reason": why, "code": "BUSINESS_VALUES_MISSING",
++                 "kpis": recs}, [f"BUSINESS_VALUES_MISSING: no KPI of template {tname} has a value for {period['quarter']} "
++                                 f"(sources: {', '.join(srcs)}): {why}"])

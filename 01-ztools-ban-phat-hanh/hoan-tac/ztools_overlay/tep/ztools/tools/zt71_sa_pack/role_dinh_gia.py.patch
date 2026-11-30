@@ -1,0 +1,63 @@
+--- a/ztools/tools/zt71_sa_pack/role_dinh_gia.py
++++ b/ztools/tools/zt71_sa_pack/role_dinh_gia.py
+@@ -9 +9,5 @@
+-guard's refusal sentence instead (the 5-year bands, ROE, the TA target and the method weights stay)."""
++guard's refusal sentence instead (the 5-year bands, ROE, the TA target and the method weights stay).
++
++F2 (SPEC-06, việc T10, 30/11/2026, PROVISIONAL; khoá `f2` của hồ sơ): số σ của P/E, P/B hiện tại so với trung vị 5 năm (val.pe_sigma,
++val.pb_sigma, chuỗi cuối tháng của nhà cung cấp qua ZT-69) ở mục bội số, Bảng 9 ngân hàng / cột thêm phi tài chính ở bảng nhóm so sánh
++(peer_table.py, rổ D6). Chỉ thêm số mới: giá, upside, nhãn, FA2 và cờ ngoại lai của ruleset giữ nguyên (E1 đổi tên ở research-tools, T16)."""
+@@ -16,0 +21 @@
++from .role_ptkt import with_f2_ruleset
+@@ -40 +45 @@
+-    step = next(s for s in steps if s["key"] == "ta")
++    step = with_f2_ruleset(p.cfg, next(s for s in steps if s["key"] == "ta"))   # F2: cùng bộ quy tắc ZT-24 với vai PTKT
+@@ -104,0 +110,46 @@
++
++
++def _num(x) -> bool:
++    return isinstance(x, (int, float)) and not isinstance(x, bool)
++
++
++def _sigma(p, calls: dict) -> list[str]:
++    """F2 (SPEC-06, PROVISIONAL): số σ của P/E, P/B hiện tại so với trung vị 5 năm, từ phần valuation.provider của ZT-69 (bước `step`
++    của khoá); một câu ở mục bội số, ti-data val.<pe|pb>_sigma, _now, _median_5y, _sd_5y. Thiếu thì state missing kèm lý do."""
++    f = (p.rc.get("f2") or {}).get("sigma")
++    if not f:
++        return []
++    sec = p.sec("multiples")
++    c = calls.get(f["step"])
++    if c is None or not c.ok:
++        for k in ("pe", "pb"):
++            p.missing(f"val.{k}_sigma", "plain", f["reason"], None, period=p.day)
++        p.add(sec, p.refuse(f["field"].format(label="P/E, P/B"), f["reason"], section=sec))
++        return []
++    pv = (((c.doc or {}).get("parts") or {}).get("valuation") or {}).get("provider") or {}
++    src = p.source_id(f"{c.gateway or c.tool}@{c.version}") or tool_source(p, c)
++    pc = calls.get("pc")                              # cùng cơ sở với bảng so sánh? (vai F kiểm số trang 1 trùng bảng)
++    subj = {m.get("id"): (m.get("subject") or {}).get("value") for m in ((pc.doc or {}).get("metrics") or [])} if pc is not None and pc.ok else {}
++    items, ids = [], []
++    for k in ("pe", "pb"):
++        r = pv.get(k) or {}
++        lab = f["labels"][k]
++        base = f"/parts/valuation/provider/{k}"
++        if r.get("state") == "ok" and all(_num(r.get(x)) for x in ("now", "median", "sd", "z_median")):
++            ex = {"basis": "median_5y", "series": "provider_month_end", "now_date": r.get("now_date"),
++                  "multiple_basis": f["multiple_basis"], "same_as_pc_subject": _num(subj.get(k)) and subj[k] == r["now"]}
++            now = p.value(f"val.{k}_now", r["now"], "x2", f["now_label"].format(label=lab), src, call=c, pointer=f"{base}/now", period=p.day, extra=ex)
++            med = p.value(f"val.{k}_median_5y", r["median"], "x2", f["median_label"].format(label=lab), src, call=c, pointer=f"{base}/median",
++                          period=p.day, extra=ex)
++            sd = p.value(f"val.{k}_sd_5y", r["sd"], "x2", f["sd_label"].format(label=lab), src, call=c, pointer=f"{base}/sd", period=p.day, extra=ex)
++            z = p.value(f"val.{k}_sigma", r["z_median"], "plain", f["z_label"].format(label=lab), src, call=c, pointer=f"{base}/z_median",
++                        period=p.day, citable=True, extra=ex)
++            items.append(f["item"].format(label=lab, now=p.cite(now), median=p.cite(med), z=p.cite(z), sd=p.cite(sd)))
++            ids.append(z.id)
++        else:
++            why = p.safe_reason(r.get("reason"), f["reason"])
++            p.missing(f"val.{k}_sigma", "plain", why, src, period=p.day)
++            p.add(sec, p.refuse(f["field"].format(label=lab), why, section=sec))
++    if items:
++        p.add(sec, f["sentence"].format(items="; ".join(items)))
++    return ids
+@@ -192,0 +244 @@
++    concl += _sigma(p, calls)                         # F2 (SPEC-06): số σ so với trung vị 5 năm

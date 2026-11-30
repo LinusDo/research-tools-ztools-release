@@ -1,0 +1,105 @@
+--- a/ztools/tools/zt66_news_timeline/schemas/news_timeline.output@1.json
++++ b/ztools/tools/zt66_news_timeline/schemas/news_timeline.output@1.json
+@@ -977,0 +978,91 @@
++    "source_status_from_snapshot": {
++      "type": "object",
++      "additionalProperties": false,
++      "description": "B4 (PROVISIONAL D-news_timeline-30): present only when bundle_dir is given without source_status: the source statuses read from the snapshot's one news fetch (manifest.json datasets.news and news.csv)",
++      "required": [
++        "rule",
++        "manifest",
++        "dataset",
++        "manifest_rows",
++        "news_csv_rows",
++        "state",
++        "provider_sources",
++        "not_collected"
++      ],
++      "properties": {
++        "rule": {
++          "type": "object",
++          "additionalProperties": false,
++          "required": [
++            "version",
++            "sha256"
++          ],
++          "properties": {
++            "version": {
++              "type": "string"
++            },
++            "sha256": {
++              "$ref": "#/$defs/sha"
++            }
++          }
++        },
++        "manifest": {
++          "anyOf": [
++            {
++              "type": "null"
++            },
++            {
++              "type": "object",
++              "additionalProperties": false,
++              "required": [
++                "file",
++                "sha256"
++              ],
++              "properties": {
++                "file": {
++                  "type": "string"
++                },
++                "sha256": {
++                  "$ref": "#/$defs/sha"
++                }
++              }
++            }
++          ]
++        },
++        "dataset": {
++          "type": "string"
++        },
++        "manifest_rows": {
++          "type": [
++            "integer",
++            "null"
++          ]
++        },
++        "news_csv_rows": {
++          "type": "integer",
++          "minimum": 0
++        },
++        "state": {
++          "enum": [
++            "ok",
++            "empty",
++            "error",
++            "no_dataset"
++          ]
++        },
++        "provider_sources": {
++          "type": "array",
++          "items": {
++            "type": "string"
++          },
++          "description": "catalogue sources given the fetch's status"
++        },
++        "not_collected": {
++          "type": "array",
++          "items": {
++            "type": "string"
++          },
++          "description": "catalogue sources the snapshot's fetch does not carry: left not_reported, the reason in coverage.sources[].detail"
++        }
++      }
++    },
+@@ -1718,0 +1810,10 @@
++        "excluded_in_window": {
++          "type": "integer",
++          "minimum": 0,
++          "description": "categories apply only (B16): items the map leaves out that fall inside the window"
++        },
++        "excluded_in_window_by_code": {
++          "type": "object",
++          "additionalProperties": {"type": "integer", "minimum": 0},
++          "description": "categories apply only (B16): the same, by code"
++        },

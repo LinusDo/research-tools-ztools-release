@@ -1,0 +1,84 @@
+--- a/ztools/tools/zt64_quarterly_results/tool.py
++++ b/ztools/tools/zt64_quarterly_results/tool.py
+@@ -22 +22,10 @@
+-quarterly_results.json in the staging folder."""
++quarterly_results.json in the staging folder.
++
++Bản 0.2.0 (30/11/2026, B1 và SPEC-03 T08, PROVISIONAL D-quarterly_results-19..22):
++- Mẫu ngân hàng nhận quý có mặt theo dòng quý của tệp quý (YEAR_REPORT, LENGTH_REPORT) với LNTT, LNST mẹ, tổng tài sản và LCTT HĐKD
++  (dòng cf theo cả hai tên, hoặc cột cfo); không đòi TOI hay dư nợ để coi quý là đã công bố. Dòng ngân hàng (TOI, LN trước dự phòng, dự
++  phòng, dư nợ, tiền gửi...) đọc theo mã FIIN ở statements khi bundle có (data.py), không có thì ô ghi missing kèm lý do và cảnh báo
++  BANK_LINES_MISSING: không từ chối vai. Dòng TOI có id `toi_q` (như `revenue_q` của mẫu khác).
++- `series`: giá trị từng quý của các dòng trong cấu hình (LNTT, 11 quý tới quý báo cáo); quý thiếu ghi missing, không nội suy.
++- Kế hoạch năm: không có `plan` trong lời gọi thì đọc `plan.json` của bundle nếu có; tệp đó sai dạng thì phần kế hoạch ghi missing kèm
++  lý do (cảnh báo PLAN_BUNDLE_INVALID), không từ chối vai. `plan` truyền thẳng mà sai dạng vẫn bị từ chối PLAN_INVALID như trước."""
+@@ -41 +50 @@
+-NAME, VERSION = "quarterly_results", "0.1.0"
++NAME, VERSION = "quarterly_results", "0.2.0"
+@@ -44 +53 @@
+-DEFAULT_CONFIG = HERE / "config" / "quarterly_results.config@0.1.0.json"
++DEFAULT_CONFIG = HERE / "config" / "quarterly_results.config@0.2.0.json"
+@@ -49 +58,4 @@
+-                  "bundle:statements/cf.csv": "statements_cf", "bundle:ratios.csv": "ratios", "restated": "restated", "plan": "plan"}
++                  "bundle:statements/cf.csv": "statements_cf", "bundle:ratios.csv": "ratios", "restated": "restated", "plan": "plan",
++                  # bundle bản 5 (W/hop-dong/bundle.md mục 3c): dòng và tỷ lệ riêng của ngân hàng
++                  "bundle:statements/is_bank.csv": "statements_is_bank", "bundle:statements/bs_bank.csv": "statements_bs_bank",
++                  "bundle:statements/cf_bank.csv": "statements_cf_bank", "bundle:ratios_bank.csv": "ratios_bank"}
+@@ -305,0 +318,3 @@
++    plan_from_bundle = False                   # SPEC-03 T08 (D-quarterly_results-22): the bundle's plan.json when the call names none
++    if plan_path is None and cfg["plan"].get("bundle_file") and (bundle / cfg["plan"]["bundle_file"]).is_file():
++        plan_path, plan_from_bundle = bundle / cfg["plan"]["bundle_file"], True
+@@ -358,0 +374,29 @@
++    # SPEC-03 T08 (D-quarterly_results-20): per-quarter series (Hình 1 của F2); a missing quarter is missing, never filled in
++    series = {}
++    scfg = cfg.get("series") or {}
++    by_row = {m["id"]: m for m in rows}
++    for rid in scfg.get("rows") or []:
++        m = by_row.get(rid)
++        if m is None or m["kind"] != "flow":
++            continue
++        vals = []
++        for i in range(q - int(scfg["quarters"]) + 1, q + 1):
++            c = out.cell(snap.get(m["src"], i), "amount", f"{rid}.series", Q.q_label(i))
++            vals.append({"period": c["period"], **{k: c[k] for k in ("value", "state", "unit", "sources", "refs")},
++                         **({"reason": c["reason"]} if "reason" in c else {})})
++        series[rid] = {"label": m["label"], "unit": out.units["amount"], "quarters": int(scfg["quarters"]),
++                       "first": vals[0]["period"], "last": vals[-1]["period"], "missing": [v["period"] for v in vals if v["state"] != "ok"],
++                       "values": vals}
++
++    # B1 (D-quarterly_results-21): where the bank income lines were read, and those missing in the period
++    bank_lines = None
++    bl = cfg.get("bank_lines") or {}
++    if tname == bl.get("template"):
++        miss = [rid for rid in bl.get("rows") or [] if rid in by_row and not snap.get(by_row[rid]["src"], q).ok]
++        cols = sorted(((cfg.get("statement_codes") or {}).get("columns") or {}))
++        bank_lines = {"read_from": {col: snap.column_source(col) for col in cols}, "missing_in_period": miss,
++                      "reason": texts["missing"].format(field=", ".join(miss) + f" {Q.q_label(q)}", reason=texts["bank_lines"]) if miss else None}
++        if miss:
++            warnings.append(f"BANK_LINES_MISSING: {', '.join(miss)} of {Q.q_label(q)} are not in the snapshot (no ISB column nor statement row "
++                            "with its FIIN code): those cells are missing, the role is not refused")
++
+@@ -378 +422 @@
+-        warnings.append("PLAN_MISSING: no annual plan in the input: the plan part is THIẾU ĐẦU VÀO")
++        warnings.append("PLAN_MISSING: no annual plan in the input: the plan part is THIẾU ĐẦU VÀO")   # nor plan.json in the bundle
+@@ -380 +424,15 @@
+-        plan_block = P.compare(P.load(plan_path, reads, ArtifactRef, sha256_hex), snap, q, cfg["plan"], out.R, cfg["decimals"]["pct"])
++        try:
++            plan_doc = P.load(plan_path, reads, ArtifactRef, sha256_hex)
++        except Refuse as e:
++            if not plan_from_bundle:
++                raise
++            why = "; ".join(w for _, w in e.missing)
++            plan_doc = None
++            plan_block = {"state": "missing", "file": "bundle:" + plan_path.name, "items": [],
++                          "reason": texts["missing"].format(field="kế hoạch năm", reason=texts["plan_bundle_invalid"].format(why=why))}
++            warnings.append(f"PLAN_BUNDLE_INVALID: the snapshot's {plan_path.name} is not the {{year, items}} JSON ({why}): the plan part is "
++                            "THIẾU ĐẦU VÀO, the role is not refused")
++        if plan_doc is not None:
++            plan_block = P.compare(plan_doc, snap, q, cfg["plan"], out.R, cfg["decimals"]["pct"])
++            if plan_from_bundle:
++                plan_block["file"] = "bundle:" + plan_path.name
+@@ -427,0 +486,3 @@
++    report["series"] = relabel(series)
++    if bank_lines is not None:
++        report["bank_lines"] = bank_lines

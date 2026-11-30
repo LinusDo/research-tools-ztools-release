@@ -1,0 +1,238 @@
+--- a/ztools/tools/zt71_sa_pack/role_kqkd.py
++++ b/ztools/tools/zt71_sa_pack/role_kqkd.py
+@@ -7 +7,13 @@
+-is written in ti-data with like_for_like false (ZT-61 A-NUM-NOT-LIKE-FOR-LIKE)."""
++is written in ti-data with like_for_like false (ZT-61 A-NUM-NOT-LIKE-FOR-LIKE).
++
++Bổ sung 30/11/2026 (B1, SPEC-03 T08, B13, B14; hợp đồng trường W/hop-dong/kqkd.md; PROVISIONAL D-quarterly_results-23..25):
++- Chuỗi LNTT 11 quý của ZT-64 (`series`) thành bảng một dòng và metric `pbt.series` (một mục mỗi quý); quý thiếu là metric missing
++  kèm lý do và một dòng nêu quý thiếu, không nội suy (Hình 1 của F2).
++- Ngân hàng thiếu dòng thu nhập ISB (cảnh báo BANK_LINES_MISSING của ZT-64): một câu từ chối dưới bảng; vai không bị từ chối.
++- Câu "Điểm chính" (claim fact `kq.diem_chinh`, dòng thứ hai của Kết luận) do code viết từ số trong bảng: ngân hàng nêu LNTT và biến
++  động lớn hơn giữa LN trước dự phòng và chi phí dự phòng (theo độ lớn chênh lệch so cùng kỳ); mẫu khác nêu LNTT và nhóm cầu nối có
++  đóng góp lớn nhất. Chiều tăng, giảm lấy từ dấu của số; câu quá giới hạn ký tự thì chỉ giữ vế LNTT.
++- B14: câu "Theo dấu đóng góp" do code viết (nhóm làm tăng / làm giảm LNST mẹ theo dấu của bridge.yoy.*); số của từng nhóm không còn
++  trong danh sách mô hình được trích (ô nhận định, ô kết luận), nhãn dữ kiện của nhóm ghi chiều.
++- B13: kiểm tra chất lượng lợi nhuận theo luật hai năm in giá trị từng năm (`eq.<id>.<năm>`) và ghi ngưỡng "cả hai năm".
++- Kế hoạch năm: id theo chỉ tiêu (`plan.<chỉ tiêu>[.board].pct_plan`), không theo thứ tự trong tệp."""
+@@ -10,0 +23 @@
++import unicodedata
+@@ -15,0 +29,116 @@
++
++
++def _num(x) -> bool:
++    return isinstance(x, (int, float)) and not isinstance(x, bool)
++
++
++def _metric_value(p, call, src, d, mid: str, unit: str, label: str):
++    """Một số trong danh sách phẳng `metrics` của ZT-64 (ví dụ `ppop.yoy_diff`), đăng ký vào pack; None khi không có hoặc thiếu."""
++    for i, m in enumerate(d.get("metrics") or []):
++        if m.get("id") == mid:
++            if m.get("state") != "ok" or not _num(m.get("value")):
++                return None
++            return p.value(mid, m["value"], unit, label, src, call=call, pointer=f"/metrics/{i}/value", period=m.get("period"))
++    return None
++
++
++def _change(p, T, rid: str, expense: bool, val, diff):
++    """(hướng 'tăng'/'giảm'/'không đổi', văn bản có dấu nguồn, văn bản không dấu, id) của thay đổi so cùng kỳ của một dòng: % khi có,
++    không có % (gốc không dương, đổi dấu) thì độ lớn chênh lệch. Dòng chi phí (âm như BCTC): % là theo độ lớn nên dương là chi phí tăng;
++    chênh lệch âm là chi phí tăng. Không có cả hai thì None."""
++    yv = val(rid, "yoy")
++    if yv is not None:
++        s = yv.value
++        return (T["up"] if s > 0 else T["down"] if s < 0 else T["flat"]), p.cite(yv, signed=False), p.cite(yv, signed=False, marker=False), [yv.id]
++    diff = diff() if callable(diff) else diff
++    if diff is None:
++        return None
++    s = -diff.value if expense else diff.value
++    return (T["up"] if s > 0 else T["down"] if s < 0 else T["flat"]), p.cite(diff, signed=False), p.cite(diff, signed=False, marker=False), [diff.id]
++
++
++def _verb(T, x: float) -> str:
++    return T["verb_up"] if x > 0 else (T["verb_down"] if x < 0 else T["verb_flat"])
++
++
++def key_point(p, qr, src, d, by_id, val, q: str, flagged: dict | None = None) -> tuple[str, str, list] | None:
++    """Câu "Điểm chính" (SPEC-03): (văn bản có dấu nguồn, văn bản không dấu ≤ giới hạn, id số đã dùng). Chỉ dùng số trong bảng của ZT-64.
++    So sánh cùng kỳ vắt qua quý nghi đổi phạm vi hợp nhất (ZT-93, `flagged`): câu ghi 'không cùng phạm vi' và chỉ giữ vế LNTT."""
++    flagged = flagged or {}
++    T, f2 = p.rc["texts"], p.rc.get("f2") or {}
++    sl = f2.get("short_labels") or {}
++    tmpl = d["template"]["id"]
++    bk = f2.get("bank_keypoint") or {}
++    head_id = bk.get("head", "pbt")
++    hv = val(head_id, "q")
++    if hv is None:
++        return None
++    ids = [hv.id]
++
++    def diff_of(rid):
++        return _metric_value(p, qr, src, d, f"{rid}.yoy_diff", "bn", f"{by_id[rid][1]['label']} (chênh lệch so cùng kỳ)") if rid in by_id else None
++
++    def is_exp(rid):
++        return bool(by_id[rid][1].get("expense")) if rid in by_id else False
++    hc = _change(p, T, head_id, False, val, lambda: diff_of(head_id))
++    ev = flagged.get((head_id, "yoy")) or next((e for (r, m), e in flagged.items() if m == "yoy"), None)
++    if hc and ev:                                    # a comparison across a scope change: said so, no driver clause
++        head = T["kp_head_scope"].format(q=q, value=p.cite(hv), dir=hc[0], change=hc[1], event=ev)
++        plain = T["kp_head_scope"].format(q=q, value=p.cite(hv, marker=False), dir=hc[0], change=hc[2], event=ev)
++        return head, plain, list(dict.fromkeys(ids + hc[3]))
++    if hc:
++        head = T["kp_head"].format(q=q, value=p.cite(hv), dir=hc[0], change=hc[1])
++        head_plain = T["kp_head"].format(q=q, value=p.cite(hv, marker=False), dir=hc[0], change=hc[2])
++        ids += hc[3]
++    else:
++        head = T["kp_head_no_yoy"].format(q=q, value=p.cite(hv))
++        head_plain = T["kp_head_no_yoy"].format(q=q, value=p.cite(hv, marker=False))
++    body, plain = head, head_plain
++    if hc and tmpl == bk.get("template"):
++        parts = []
++        for rid in bk.get("parts") or []:
++            if rid not in by_id:
++                continue
++            dv = diff_of(rid)
++            c = _change(p, T, rid, is_exp(rid), val, dv)
++            if c is None or dv is None:
++                continue
++            parts.append((abs(dv.value), dv.value, rid, c, dv))
++        if len(parts) == 2:
++            parts.sort(key=lambda x: -x[0])
++            (_, eff, rid1, c1, d1), (_, _, rid2, c2, d2) = parts
++            t1 = T["kp_part"].format(label=sl.get(rid1, rid1), dir=c1[0], change=c1[1])
++            t1p = T["kp_part"].format(label=sl.get(rid1, rid1), dir=c1[0], change=c1[2])
++            t2 = T["kp_part"].format(label=sl.get(rid2, rid2), dir=c2[0], change=c2[1])
++            t2p = T["kp_part"].format(label=sl.get(rid2, rid2), dir=c2[0], change=c2[2])
++            dh = val(head_id, "yoy") or diff_of(head_id)
++            hsign = dh.value if dh is not None else 0
++            form = T["kp_bank_main"] if eff * hsign > 0 else T["kp_bank_list"]
++            body = form.format(head=head, driver=t1, other=t2)
++            plain = form.format(head=head_plain, driver=t1p, other=t2p)
++            ids += c1[3] + c2[3] + [d1.id, d2.id]
++        elif bk.get("fallback") in by_id:
++            fb = bk["fallback"]
++            c = _change(p, T, fb, False, val, lambda: diff_of(fb))
++            if c:
++                part = T["kp_part"].format(label=sl.get(fb, fb), dir=c[0], change=c[1])
++                partp = T["kp_part"].format(label=sl.get(fb, fb), dir=c[0], change=c[2])
++                body, plain = T["kp_fallback"].format(head=head, part=part), T["kp_fallback"].format(head=head_plain, part=partp)
++                ids += c[3]
++    elif hc:
++        br = (d.get("bridge") or {}).get("yoy") or {}
++        if br.get("state") == "ok":
++            gs = [(k, g) for k, g in enumerate(br.get("groups") or [])
++                  if g.get("id") != "residual" and g.get("state") == "ok" and _num(g.get("contribution")) and g["contribution"] != 0]
++            if gs:
++                k, g = max(gs, key=lambda x: abs(x[1]["contribution"]))
++                gv = p.get(f"bridge.yoy.{g['id']}", f"{br['from']}→{br['to']}")
++                short = (f2.get("group_short") or {}).get(g["id"], g["label"])
++                body = T["kp_nonfin"].format(head=head, group=short, verb=_verb(T, g["contribution"]), amount=p.cite(gv, signed=False))
++                plain = T["kp_nonfin"].format(head=head_plain, group=short, verb=_verb(T, g["contribution"]),
++                                              amount=p.cite(gv, signed=False, marker=False))
++                ids.append(gv.id)
++    limit = int(f2.get("keypoint_max_chars", 180))
++    if len(unicodedata.normalize("NFC", plain)) + 1 > limit:
++        body, plain, ids = head, head_plain, ids[:1 + (len(hc[3]) if hc else 0)]
++    return body, plain, list(dict.fromkeys(ids))
+@@ -145,0 +275,4 @@
++    f2 = p.rc.get("f2") or {}
++    if (d.get("bank_lines") or {}).get("missing_in_period"):          # B1: a bank snapshot without its ISB income lines
++        p.add(sec("table"), p.refuse(T["bank_lines_field"].format(q=q), T["bank_lines_reason"], section=sec("table")))
++    series_block(p, qr, src, d, f2.get("series_rows") or [], sec("table"))
+@@ -149,0 +283 @@
++    group_ids: list[str] = []                       # B14: the groups' amounts are written by code with their direction, not by the model
+@@ -158 +292 @@
+-        rws = []
++        rws, signed, signed_plain = [], [], []
+@@ -159,0 +294 @@
++        shorts = f2.get("group_short_bank" if d["template"]["id"] == "bank" else "group_short") or {}
+@@ -163 +298,3 @@
+-            gv = p.value(f"bridge.yoy.{g['id']}", g["contribution"], "bn", g["label"], src, call=qr,
++            verb = _verb(T, g["contribution"])
++            gl = g["label"] if g["id"] == "residual" else f"{g['label']} ({verb} LNST cổ đông mẹ)"
++            gv = p.value(f"bridge.yoy.{g['id']}", g["contribution"], "bn", gl, src, call=qr,
+@@ -165 +302 @@
+-            sv = p.value(f"bridge.yoy.{g['id']}.share", g["share_of_change"], "fraction_pct", g["label"], src, call=qr,
++            sv = p.value(f"bridge.yoy.{g['id']}.share", g["share_of_change"], "fraction_pct", gl, src, call=qr,
+@@ -169,2 +306,5 @@
+-            if g["id"] != "residual":
+-                judge_ids.append(gv.id)
++            if g["id"] != "residual" and g["contribution"] != 0:
++                name = shorts.get(g["id"], g["label"])
++                signed.append(T["bridge_signed_item"].format(group=name, verb=verb, amount=p.cite(gv, signed=False)))
++                signed_plain.append(T["bridge_signed_item"].format(group=name, verb=verb, amount=p.cite(gv, signed=False, marker=False)))
++                group_ids.append(gv.id)
+@@ -171,0 +312,4 @@
++        if signed:
++            p.add(sec("drivers"), T["bridge_signed"].format(items="; ".join(signed)))
++            p.claims.append({"id": f2.get("bridge_claim", "kq.dong_luc.F1"), "kind": "fact",
++                             "text": T["bridge_signed"].format(items="; ".join(signed_plain)), "fields": list(group_ids)})
+@@ -200 +344 @@
+-        rws, other = [], []
++        rws, other, keys = [], [], set()
+@@ -207,3 +351,7 @@
+-            pv_ = p.value(f"plan.{k}.plan", it["plan"], u, f"{lab} kế hoạch", src, call=qr, pointer=f"/plan/items/{k}/plan", period=it.get("period"))
+-            av = p.value(f"plan.{k}.actual", it["actual"], u, f"{lab} thực hiện", src, call=qr, pointer=f"/plan/items/{k}/actual", period=it.get("period"))
+-            cv = p.value(f"plan.{k}.pct_plan", it["pct_plan"], "pct", f"{lab} % kế hoạch", src, call=qr, pointer=f"/plan/items/{k}/pct_plan",
++            key = str(it.get("metric")) + ("" if it.get("stage") in (None, "agm") else f".{it['stage']}")   # SPEC-03: id by metric
++            key = key if key not in keys else f"{key}.{k}"
++            keys.add(key)
++            pv_ = p.value(f"plan.{key}.plan", it["plan"], u, f"{lab} kế hoạch", src, call=qr, pointer=f"/plan/items/{k}/plan", period=it.get("period"))
++            av = p.value(f"plan.{key}.actual", it["actual"], u, f"{lab} thực hiện", src, call=qr, pointer=f"/plan/items/{k}/actual",
++                         period=it.get("period"))
++            cv = p.value(f"plan.{key}.pct_plan", it["pct_plan"], "pct", f"{lab} % kế hoạch", src, call=qr, pointer=f"/plan/items/{k}/pct_plan",
+@@ -212 +360 @@
+-            bv = p.value(f"plan.{k}.benchmark_pct", bm, "pct", f"{lab} mốc tiến độ", src, call=qr, pointer=f"/plan/items/{k}/benchmark_pct",
++            bv = p.value(f"plan.{key}.benchmark_pct", bm, "pct", f"{lab} mốc tiến độ", src, call=qr, pointer=f"/plan/items/{k}/benchmark_pct",
+@@ -241,2 +389,8 @@
+-            rws.append([f"{c['label']} [{esrc}]", p.num(vv) if vv else T["blank"],
+-                        (th.get("op", "") + " " + p.num(tv)).strip() if tv else T["blank"], res])
++            shown, yv = (p.num(vv) if vv else T["blank"]), []
++            yrs = c.get("years") if th.get("both_years") else None        # B13: the two-year rule prints each year's value
++            if isinstance(yrs, list) and yrs and all(isinstance(y, dict) and _num(y.get("value")) for y in yrs):
++                yv = [p.value(f"eq.{c['id']}.{y['period']}", y["value"], unit, f"{c['label']} năm {y['period']}", esrc, call=eq,
++                              pointer=f"/checks/{k}/years/{j}/value", period=str(y["period"])) for j, y in enumerate(yrs)]
++                shown = "; ".join(T["eq_year_value"].format(year=y["period"], value=p.num(x)) for y, x in zip(yrs, yv))
++            thr = ((th.get("op", "") + " " + p.num(tv)).strip() + (T["eq_both_years"] if th.get("both_years") else "")) if tv else T["blank"]
++            rws.append([f"{c['label']} [{esrc}]", shown, thr, res])
+@@ -244 +398 @@
+-                eq_ids.append(vv.id)
++                eq_ids += [x.id for x in yv] or [vv.id]
+@@ -301,0 +456,7 @@
++    # ------------------------------------------------------------------------------------- key point (SPEC-03, code-written)
++    kp = key_point(p, qr, src, d, by_id, val, q, flagged)
++    kp_ids: list[str] = []
++    if kp:
++        kp_body, kp_plain, kp_ids = kp
++        p.add(sec("conclusion"), "- " + T["kp_prefix"] + kp_body + ".")
++        p.claims.append({"id": f2.get("keypoint_claim", "kq.diem_chinh"), "kind": "fact", "text": kp_plain + ".", "fields": kp_ids})
+@@ -303 +464 @@
+-    concl = cite_ids + judge_ids[len(cite_ids):] + eq_ids + score_ids + list(ctx["pending_ids"])
++    concl = list(dict.fromkeys(cite_ids + kp_ids + judge_ids[len(cite_ids):] + eq_ids + score_ids + list(ctx["pending_ids"])))
+@@ -381,2 +542,24 @@
+-def _num(x) -> bool:
+-    return isinstance(x, (int, float)) and not isinstance(x, bool)
++def series_block(p, qr, src: str, d: dict, rows: list, section: str) -> None:
++    """SPEC-03 T08 (Hình 1 của F2): bảng một dòng giá trị từng quý của `series` của ZT-64 và metric `<dòng>.series` mỗi quý; quý thiếu
++    in — trong bảng, là metric missing kèm lý do (không nội suy) và một dòng nêu các quý thiếu (không phải câu từ chối: quý trước khi
++    snapshot bắt đầu không phải dữ liệu bị thiếu của kỳ báo cáo)."""
++    T = p.rc["texts"]
++    for rid in rows:
++        s = (d.get("series") or {}).get(rid)
++        if not isinstance(s, dict) or not s.get("values"):
++            continue
++        head, cells, miss = [T["col_item"]], [], []
++        for k, e in enumerate(s["values"]):
++            head.append(e["period"])
++            if e.get("state") == "ok" and _num(e.get("value")):
++                v = p.value(f"{rid}.series", e["value"], "bn", f"{s['label']} quý {e['period']}", src, call=qr,
++                            pointer=f"/series/{esc(rid)}/values/{k}/value", period=e["period"])
++                cells.append(p.num(v))
++            else:
++                cells.append(T["blank"])
++                miss.append(e)
++        p.table(section, head, [[f"{s['label']} [{src}]"] + cells], T["series_caption"].format(first=s["first"], last=s["last"]))
++        for e in miss:
++            p.missing_metric(f"{rid}.series", e["period"], e.get("unit") or "bn_vnd", p.safe_reason(e.get("reason"), T["series_reason"]))
++        if miss:
++            p.add(section, T["series_missing"].format(label=s["label"], quarters=", ".join(e["period"] for e in miss)))

@@ -1,0 +1,5 @@
+--- a/ztools/tools/zt24_ta_score/ruleset.py
++++ b/ztools/tools/zt24_ta_score/ruleset.py
+@@ -94,0 +95,2 @@
++    from .f2 import check as f2_check                        # mục `f2` (SPEC-04, bộ quy tắc 0.3.0): kiểm bằng code, lược đồ không nêu
++    rel += f2_check(rules)

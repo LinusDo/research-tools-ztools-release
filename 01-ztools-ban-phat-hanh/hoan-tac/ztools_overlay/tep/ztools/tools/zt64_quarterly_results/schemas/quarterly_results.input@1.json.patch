@@ -1,0 +1,5 @@
+--- a/ztools/tools/zt64_quarterly_results/schemas/quarterly_results.input@1.json
++++ b/ztools/tools/zt64_quarterly_results/schemas/quarterly_results.input@1.json
+@@ -16 +16 @@
+-  "config": {"type": "string", "minLength": 1, "description": "Another config (default: the bundled config/quarterly_results.config@0.1.0.json); its sha256 enters the input hash"}
++  "config": {"type": "string", "minLength": 1, "description": "Another config (default: the bundled config/quarterly_results.config@0.2.0.json); its sha256 enters the input hash"}

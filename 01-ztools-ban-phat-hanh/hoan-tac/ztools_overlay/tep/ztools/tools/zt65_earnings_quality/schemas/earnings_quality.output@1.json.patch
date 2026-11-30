@@ -1,0 +1,7 @@
+--- a/ztools/tools/zt65_earnings_quality/schemas/earnings_quality.output@1.json
++++ b/ztools/tools/zt65_earnings_quality/schemas/earnings_quality.output@1.json
+@@ -22,0 +23,2 @@
++                   "years": {"type": "array", "description": "B13 (30/11/2026): each year's value of a two-year rule (threshold.both_years), years ascending; value is their mean as the engine computes it",
++                             "items": {"type": "object", "required": ["period", "value"], "properties": {"period": {"type": "string"}, "value": {"type": "number"}}}},
+@@ -34,0 +37 @@
++  "bank_layout": {"type": "object", "description": "only for a BANK snapshot whose fundamentals_annual.csv lacks the bank columns (B1, 30/11/2026): the bank checks' fields read from statements rows by FIIN code (fields_from_codes) and those absent (fields_missing)"},

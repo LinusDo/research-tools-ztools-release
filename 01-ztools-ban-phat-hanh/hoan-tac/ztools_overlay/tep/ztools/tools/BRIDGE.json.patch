@@ -1,0 +1,5 @@
+--- a/ztools/tools/BRIDGE.json
++++ b/ztools/tools/BRIDGE.json
+@@ -8 +8 @@
+-  "registry_sha256": "4401e0ac6594f31a40bcd72b7ff0430ec129df188e443c56c87172722a31efed"
++  "registry_sha256": "25ec1deb468bc5d9c66601ccabe4a02afcd021ec1b2d722c83838e232bec9305"

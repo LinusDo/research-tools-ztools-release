@@ -1,0 +1,4 @@
+--- a/ztools/tools/zt65_earnings_quality/registry.yaml
++++ b/ztools/tools/zt65_earnings_quality/registry.yaml
+@@ -26,0 +27 @@
++  - "{bundle_dir}/statements/is.csv, bs.csv and is/bs.codes.json (else is_bank.csv, bs_bank.csv and *_bank.codes.json of bundle version 5) for a BANK snapshot without bank annual columns (fields by FIIN code, B1 30/11/2026)"
