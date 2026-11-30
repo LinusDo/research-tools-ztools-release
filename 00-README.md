@@ -1,5 +1,7 @@
 # Thay bản phát hành ztools của skill `research-tools` (devtest)
 
+> **Cập nhật tối 30/11: bản phát hành ztools `def5b13f…` (80ef5c27 + lớp vá 91e4a297) đã được nhập lên nền tảng.** Không cần nhập lại gói trong repo này. Phần tên cổ đông được bên em đẩy qua MCP thành lớp vá nhỏ dựng trên `def5b13f…` (`vendor/ztools_overlay/`, MANIFEST `c2c160b0…`). Gói `16c5bf1b…` dưới đây chỉ dùng khi muốn gộp lớp vá đó vào bản phát hành ở lần sau.
+
 > Gói này chỉ gồm phần **không đẩy được qua MCP** (`skill_update` không nhận tệp 7 MB; thay cả skill cần `skill_export`/`skill_upload`/`skill_import`). Mọi thay đổi khác của đợt build đã hoặc sẽ được đẩy thẳng qua MCP.
 
 ## Bối cảnh
