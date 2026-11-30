@@ -1,0 +1,5 @@
+--- a/ztools/tools/zt61_research_md_check/tool.py
++++ b/ztools/tools/zt61_research_md_check/tool.py
+@@ -4 +4 @@
+-mechanically (profiles of config/research_md_check.config@0.1.0.json). Verdict pass or fail, findings with rule ids and line
++mechanically (profiles of config/research_md_check.config@0.2.0.json). Verdict pass or fail, findings with rule ids and line

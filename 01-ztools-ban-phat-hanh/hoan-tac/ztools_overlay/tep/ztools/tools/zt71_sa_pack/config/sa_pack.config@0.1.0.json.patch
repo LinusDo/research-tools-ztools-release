@@ -131,6 +131,18 @@
 @@ -654 +761 @@
 -      "version": "0.1.0", "agent_version": "0.1.0", "max_chars_out": 1400, "requires": ["snapshot.bundle_dir"],
 +      "version": "0.1.0", "agent_version": "0.1.0", "max_chars_out": 1490, "requires": ["snapshot.bundle_dir"],
+@@ -781 +888 @@
+-        "types_caption": "Cổ đông lớn theo loại (không ghi tên hay mã của cổ đông; tổng của từng loại do công cụ cộng từ các dòng của nguồn):",
++        "types_caption": "Cổ đông lớn theo loại (tổng của từng loại do công cụ cộng từ các dòng của nguồn):",
+@@ -794 +901 @@
+-        "holders_caption": "Từng cổ đông tổ chức lớn, đánh số theo loại và tỷ lệ (không ghi tên hay mã):",
++        "holders_caption": "Từng cổ đông tổ chức lớn, đánh số theo loại và tỷ lệ (nguồn chưa cho tên):",
+@@ -839 +946 @@
+-        "limits": "Hồ sơ chỉ dùng dữ liệu đã kéo về trong snapshot; cổ đông cá nhân chỉ ghi số tổng, không ghi tên; tỷ lệ sở hữu theo ngày công bố của từng dòng, không cộng dồn giữa các ngày.",
++        "limits": "Hồ sơ chỉ dùng dữ liệu đã kéo về trong snapshot; tên cổ đông ghi đúng như nguồn, cổ đông cá nhân nguồn không ghi tên thì chỉ có số tổng; tỷ lệ sở hữu theo ngày công bố của từng dòng, không cộng dồn giữa các ngày.",
+@@ -847 +954 @@
+-      "prompt_static": ["Vai: Hồ sơ doanh nghiệp. Chỉ nhận định ngắn từ các bảng đã dựng (sở hữu, công ty con, sự kiện, công bố thông tin); không viết về cơ cấu doanh thu theo mảng, kế hoạch năm, chiến lược hay ban lãnh đạo; không nêu tên cá nhân."]
++      "prompt_static": ["Vai: Hồ sơ doanh nghiệp. Chỉ nhận định ngắn từ các bảng đã dựng (sở hữu, công ty con, sự kiện, công bố thông tin); không viết về cơ cấu doanh thu theo mảng, kế hoạch năm, chiến lược hay ban lãnh đạo; tên cổ đông (tổ chức, nhà đầu tư, công ty chứng khoán, cá nhân) được nêu đúng như bảng cổ đông, ngoài đó không nêu tên cá nhân."]
 @@ -887,0 +995,3 @@
 +                      "dg.fa_value_ruleset_noi_bo": "Giá trị FA2 (ruleset, chỉ nội bộ, không dùng làm giá mục tiêu)", "dg.method_weight.fa_ruleset_noi_bo": "Tỷ trọng FA (ruleset, chỉ nội bộ, không dùng làm giá mục tiêu)",
 +                      "dg.method_weight.ta_ruleset_noi_bo": "Tỷ trọng TA (ruleset, chỉ nội bộ, không dùng làm giá mục tiêu)", "dg.target_price_ruleset_noi_bo": "Giá mục tiêu 12 tháng (ruleset, chỉ nội bộ, không dùng làm giá mục tiêu)",

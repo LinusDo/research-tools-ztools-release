@@ -1,0 +1,32 @@
+--- a/ztools/tools/zt61_research_md_check/config/research_md_check.config@0.1.0.json
++++ b/ztools/tools/zt61_research_md_check/config/research_md_check.config@0.2.0.json
+@@ -3 +3 @@
+-  "version": "0.1.0",
++  "version": "0.2.0",
+@@ -183 +183 @@
+-        "exempt_sections": ["Nguồn"],
++        "exempt_sections": ["Cơ cấu cổ đông", "Nguồn"],
+@@ -188,17 +188 @@
+-      "holder_names": {
+-        "rule": "R-HS-HOLDER-NAME",
+-        "exempt_sections": ["Nguồn"],
+-        "min_chars": 3, "min_digits": 5,
+-        "sources": [
+-          {"file": "ownership.json",
+-           "terms": ["major_shareholders[].name", "gbq.corporate_holders[].name", "gbq.corporate_holders[].holder_code",
+-                     "gbq.corporate_holders_all[].name", "gbq.corporate_holders_all[].holder_code",
+-                     "gbq.parents[].parent_name", "gbq.parents[].parent_code", "gbq.parents[].child_code"],
+-           "tickers": ["major_shareholders[].holder_ticker", "gbq.corporate_holders[].holder_ticker", "gbq.corporate_holders_all[].holder_ticker",
+-                       "gbq.parents[].parent_ticker"]},
+-          {"file": "ownership_groups.json",
+-           "terms": ["holders[].org_ref", "groups[].parent_ref", "relations.links[].parent_ref", "relations.links[].child_ref"]},
+-          {"file": "subsidiaries.json", "terms": [], "tickers": ["rows[].listed_ticker", "listed_to_pull[].ticker", "not_pulled[].ticker"]}
+-        ]
+-      },
+-      "note": "the company profile file of ZT-71 sa_pack (role sa-ho-so, owner decision Z6, the part that needs no web): profile, shareholders by type and foreign room, subsidiaries and associates, events, dividends and issues, recent disclosures; the four sections that need the company's published documents (segment revenue, the AGM plan, strategy, management) carry a THIẾU ĐẦU VÀO sentence until the web part is decided. C7 on; no judgment section; R-HS-PERSON-NAME blocks an honorific followed by two capitalised words in a client section (a person's name: the profile prints institutions by their source code and individuals only as totals). PROVISIONAL D-research_md_check-22"
++      "note": "the company profile file of ZT-71 sa_pack (role sa-ho-so, owner decision Z6, the part that needs no web): profile, shareholders by type and foreign room, subsidiaries and associates, events, dividends and issues, recent disclosures; the four sections that need the company's published documents (segment revenue, the AGM plan, strategy, management) carry a THIẾU ĐẦU VÀO sentence until the web part is decided. C7 on; no judgment section; R-HS-PERSON-NAME blocks an honorific followed by two capitalised words in a client section other than Cơ cấu cổ đông (a person's name). Since 0.2.0 (owner 30/11/2026, D-research_md_check-27) every shareholder is named as the source names it, institutions, investors, securities companies and individuals alike: no holder_names (R-HS-HOLDER-NAME is not checked for this profile) and the shareholder section is exempt from R-HS-PERSON-NAME. PROVISIONAL D-research_md_check-22"
+@@ -282,2 +266,2 @@
+-    "R-HS-PERSON-NAME": {"severity": "block", "ban": null, "vi": "Hồ sơ doanh nghiệp: không nêu tên cá nhân (cổ đông cá nhân, người nội bộ, lãnh đạo); tổ chức ghi theo mã nguồn, cá nhân chỉ ghi số tổng."},
+-    "R-HS-HOLDER-NAME": {"severity": "block", "ban": null, "vi": "Hồ sơ doanh nghiệp: không nêu tên hay mã của cổ đông (nhà đầu tư) trong mục cho khách; cổ đông chỉ ghi theo loại và theo số thứ tự (cổ đông 1, 2…)."},
++    "R-HS-PERSON-NAME": {"severity": "block", "ban": null, "vi": "Hồ sơ doanh nghiệp: không nêu tên cá nhân (người nội bộ, lãnh đạo) ngoài mục Cơ cấu cổ đông; cổ đông, kể cả cổ đông cá nhân, được ghi tên theo nguồn (chủ dự án 30/11/2026)."},
++    "R-HS-HOLDER-NAME": {"severity": "block", "ban": null, "vi": "Không nêu tên hay mã của cổ đông trong mục cho khách, ở hồ sơ có khoá holder_names; từ 0.2.0 hồ sơ sa-ho-so không còn khoá này: tên mọi cổ đông được in theo nguồn (chủ dự án 30/11/2026)."},

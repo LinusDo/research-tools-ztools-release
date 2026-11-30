@@ -1,0 +1,5 @@
+--- a/ztools/tools/zt61_research_md_check/config.py
++++ b/ztools/tools/zt61_research_md_check/config.py
+@@ -23 +23 @@
+-DEFAULT_CONFIG = HERE / "config" / "research_md_check.config@0.1.0.json"
++DEFAULT_CONFIG = HERE / "config" / "research_md_check.config@0.2.0.json"

@@ -25,8 +25,8 @@ import zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GOC_SHA = "64bfaa64f6e1f5e74c7ef4822ea1084ed55a50b8fbf35ddaae940ee4ec4da2c8"      # ztools 17/11 (80ef5c27), đang chạy
-MOI_SHA = "def5b13fe219c014bd21d83154c895eadab96d8c7c83c0e6c30791e4af044e4a"      # bản phát hành mới = gốc + lớp vá
-LOP_VA_SHA = "91e4a297650d3c5d79bd161d065541134ceeed27f951d71f4add1bd21ef6a708"   # vendor/ztools_overlay/MANIFEST.json
+MOI_SHA = "16c5bf1b38ba191702d2a6c9bea654e3367de33c6fc745dece24d86c77e3d66c"      # bản phát hành mới = gốc + lớp vá
+LOP_VA_SHA = "5fe54b5d3d4c5ece23e677d4d2dd89ad3ffcced374895746dde044836beb6b57"   # vendor/ztools_overlay/MANIFEST.json (lô 20)
 PART = re.compile(r"vendor/ztools\.zip\.\d{2}")
 NGAY = (1980, 1, 1, 0, 0, 0)
 

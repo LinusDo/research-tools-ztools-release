@@ -1,0 +1,8 @@
+--- a/ztools/tools/zt61_research_md_check/registry.yaml
++++ b/ztools/tools/zt61_research_md_check/registry.yaml
+@@ -20 +20 @@
+-config: config/research_md_check.config@0.1.0.json        # profiles (H2 lists, role extras), word lists, limits, rule catalogue
++config: config/research_md_check.config@0.2.0.json        # profiles (H2 lists, role extras), word lists, limits, rule catalogue
+@@ -27 +27 @@
+-  - "config/research_md_check.config@0.1.0.json (this folder) or the input `config`"
++  - "config/research_md_check.config@0.2.0.json (this folder) or the input `config`"

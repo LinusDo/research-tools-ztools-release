@@ -181,7 +181,7 @@ def main():
     manifest = {k: v for k, v in json.load(open(mpath, encoding="utf-8")).items() if not k.startswith("_")}
     print(f"[2] áp lớp vá MANIFEST {msha}: {len(manifest)} tệp, hàm {zt.__file__}:apply_overlay")
 
-    # 3. So 40 tệp của lớp vá với nhánh gộp (bản đã commit và bản trong worktree)
+    # 3. So mọi tệp của lớp vá với nhánh gộp (bản đã commit và bản trong worktree)
     tip = subprocess.run(["git", "-C", a.worktree, "rev-parse", a.nhanh], capture_output=True, text=True, check=True).stdout.strip()
     lech = []
     for rel, want in sorted(manifest.items()):
